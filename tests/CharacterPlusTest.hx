@@ -1,5 +1,6 @@
 import characterplus.CharacterData;
 import characterplus.CharacterFile;
+import characterplus.TagColors;
 import characterplus.Version;
 import sys.FileSystem;
 import sys.io.File;
@@ -17,6 +18,7 @@ class CharacterPlusTest {
         manualOrder();
         json();
         file();
+        tagColors();
 
         if (failures > 0) {
             Sys.println(failures + " check(s) failed");
@@ -140,6 +142,10 @@ class CharacterPlusTest {
         check(errors.length == 1 && !broken.writable, "unreadable file reported, not writable");
         check(throws(() -> broken.save(new CharacterData())), "unreadable file is not overwritten");
         check(File.getContent(path) == "{broken", "unreadable file unchanged");
+    }
+
+    static function tagColors():Void {
+        check(Lambda.exists(TagColors.PALETTE, c -> c.rgb == TagColors.DEFAULT), "default color is in the palette");
     }
 
     static function entries():Array<ListEntry> {

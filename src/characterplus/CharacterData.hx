@@ -37,8 +37,8 @@ typedef ListEntry = {
     level:Int,
 }
 
-/// Aliases, tags, notes, manual order, sort mode and tag filter, keyed by the character's `heroID`.
-/// Holds no game objects, so it can be tested without the game.
+/// Per-character data (by `heroID`), sort mode, tag filter and manual order.
+/// No game objects, so it is testable offline.
 class CharacterData {
     public static inline var VERSION = 1;
 
@@ -52,7 +52,7 @@ class CharacterData {
 
     public function new() {}
 
-    /// `heroID` as text: digits with an optional minus sign. The game's I64 must not pass through a Float.
+    /// `heroID` as text: digits, optional minus sign. An I64 loses digits as a Float.
     public static function validId(id:String):Bool {
         return id != null && ~/^-?[0-9]+$/.match(id);
     }
@@ -131,8 +131,7 @@ class CharacterData {
         return result;
     }
 
-    /// Moves a character by `delta` places in the manual order of the list as currently shown.
-    /// Characters missing from the stored order keep their shown position.
+    /// Moves a character by `delta` places in the shown list and stores that as the manual order.
     public function move(shown:Array<ListEntry>, id:String, delta:Int):Void {
         var ids = [for (e in shown) e.id];
         var from = ids.indexOf(id);
@@ -178,7 +177,7 @@ class CharacterData {
         return Json.stringify(out, null, "  ");
     }
 
-    /// Reads the stored file. Throws on anything unexpected, so the caller can keep the file untouched.
+    /// Reads the stored file. Throws on unexpected content.
     public static function fromJson(text:String):CharacterData {
         var raw:Dynamic = Json.parse(text);
 

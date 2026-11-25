@@ -2,8 +2,7 @@ package characterplus;
 
 import hlx.runtime.ResolvedMember;
 
-/// Reflection helpers for game objects. Game objects stay in the game's HL module and are only
-/// read and called through these functions.
+/// Reflection helpers: game objects are only read and called through these.
 class Game {
     static var members:Map<String, ResolvedMember> = [];
 
@@ -79,6 +78,29 @@ class Game {
         }
 
         return HlxRuntime.callResolved(member(type, name), all);
+    }
+
+    /// Calls the static method `name` of game type `type`.
+    public static function staticCall(type:String, name:String, args:Array<Dynamic>):Dynamic {
+        var t = HlxRuntime.resolveType(type);
+        var m = t == null ? null : HlxRuntime.resolveStaticMember(t, name);
+
+        if (m == null) {
+            throw "Game member unavailable: " + type + "::" + name;
+        }
+
+        return HlxRuntime.callResolved(m, args);
+    }
+
+    /// A parameterless game enum value. The game compares these by identity, so it must be the game's own.
+    public static function enumValue(type:String, name:String):Dynamic {
+        var t = HlxRuntime.resolveType(type);
+
+        if (t == null) {
+            throw "Game type unavailable: " + type;
+        }
+
+        return HlxRuntime.resolveStaticField(t, name);
     }
 
     /// Creates an instance of game type `type` through its constructor with `args`.

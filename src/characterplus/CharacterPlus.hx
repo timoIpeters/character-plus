@@ -4,20 +4,34 @@ import hlx.runtime.HlxPrefixControl;
 import characterplus.CharacterData;
 import characterplus.Game as G;
 
-/// Character selection improvements: an alias after each character's name and a sortable list.
+/// What the mod changed on one character slot of the open list.
+private typedef SlotView = {
+    slot:Dynamic,
+    name:String,
+    label:Dynamic,
+    badge:Null<TagBadge>,
+}
+
+/// Character selection improvements: an alias after each character's name, a colored tag and a sortable list.
 /// Right-click a character for its menu. Data: `hlx/config/character-plus/characters.json`.
+
 @:build(hlx.runtime.Mod.build())
 class CharacterPlus {
     static inline var DATA_FILE = "hlx/config/character-plus/characters.json";
     static inline var ALIAS_MAX = 16;
+    static inline var TAG_MAX = 6;
+    // Text color of `context-menu.game-context-menu text` in the game's CSS.
+    static inline var MENU_TEXT = 0x4A413C;
 
     static var file:CharacterFile;
     static var data:CharacterData;
-    // The open character selection and the list the game gave it, unsorted and unfiltered.
+    // The open character selection and the game's full, unsorted list.
     static var screen:Dynamic;
     static var allCharacters:Dynamic;
-    // True while the mod hands its arranged list to the game's setCharacterList.
+    // True while the mod's own setCharacterList call runs.
     static var arranging = false;
+    // Slots of the open list by `heroID`, to redraw a single slot.
+    static var views:Map<String, SlotView> = [];
 
     static function main():Void {
         log("version " + Version.VERSION);
@@ -47,26 +61,46 @@ class CharacterPlus {
     @:hlx.postfix(ui.win.CharacterSlot.init)
     static function afterSlotInit(slot:Dynamic, result:Void):Void {
         try {
-            var info = G.field(slot, "heroInfo");
-            var id = G.text(G.field(info, "heroID"));
-            var name = G.text(G.field(G.field(info, "header"), "name"));
-            var alias = data.get(id).alias;
-
-            if (alias != null) {
-                var label = findText(slot, name);
-
-                if (label != null) {
-                    // The game's text component reads `[Word]` as a reference tag and drops it,
-                    // so the brackets go in as XML character references.
-                    var shown = name + " &#91;" + StringTools.htmlEscape(alias) + "&#93;";
-                    G.call(G.typeName(label), "set_text", label, [shown]);
-                }
-            }
-
+            var hero = G.field(slot, "heroInfo");
+            var id = G.text(G.field(hero, "heroID"));
+            var name = G.text(G.field(G.field(hero, "header"), "name"));
+            // Set first, so the menu works even if alias or tag fail.
             G.call("ui.UIElement", "set_onRightClick", slot, [() -> openMenu(slot, id, name)]);
+
+            var view:SlotView = {slot: slot, name: name, label: findText(slot, name), badge: null};
+            views.set(id, view);
+            render(id);
         } catch (e:Dynamic) {
             log("character slot: " + Std.string(e));
         }
+    }
+
+    // Shows alias and tag of one slot as stored.
+    static function render(id:String):Void {
+        var view = views.get(id);
+
+        if (view == null || view.label == null) {
+            return;
+        }
+
+        var info = data.get(id);
+        var shown = info.alias == null ? view.name : view.name + " " + escape("[" + info.alias + "]");
+        G.call(G.typeName(view.label), "set_text", view.label, [shown]);
+
+        if (info.tag == null) {
+            if (view.badge != null) {
+                view.badge.remove();
+                view.badge = null;
+            }
+        } else if (view.badge == null) {
+            view.badge = TagBadge.attach(view.slot, view.label, escape(info.tag), tagColor(info));
+        } else {
+            view.badge.set(escape(info.tag), tagColor(info));
+        }
+    }
+
+    static function tagColor(info:CharacterInfo):Int {
+        return info.tagColor == null ? TagColors.DEFAULT : info.tagColor;
     }
 
     // Arranges the game's full list and hands it to the game.
@@ -99,41 +133,103 @@ class CharacterPlus {
         arranging = false;
     }
 
-    // Opens the right-click menu at the mouse. The menu's look comes from the CSS class the game's
-    // in-game UI adds (`GameUI.displayContextMenu`); the main menu doesn't add it.
+    // Opens the right-click menu at the mouse, in the game's in-game menu style (`game-context-menu`).
     static function openMenu(slot:Dynamic, id:String, name:String):Void {
+        var info = data.get(id);
+        var colorLine:Dynamic = {label: "Tag color", enabled: false};
+
+        // No sub menu without a tag: it would open on hover although the line is disabled.
+        if (info.tag != null) {
+            var current = tagColor(info);
+            colorLine = {
+                label: "Tag color",
+                subMenuType: G.enumValue("ui.comp.SubMenuType", "Separate"),
+                // No `checked`: its check box texture is missing in the main menu.
+                subMenu: G.gameArray([
+                    for (c in TagColors.PALETTE)
+                        {
+                            label: c.rgb == current ? c.name + " (current)" : c.name,
+                            onClick: () -> change(id, () -> data.setTag(id, info.tag, c.rgb)),
+                        }
+                ]),
+            };
+        }
+
+        var ui = G.call("ui.BaseElement", "get_baseUI", slot);
         var items = G.gameArray([
             {label: "Alias…", onClick: () -> editAlias(slot, id, name)},
+            {label: "Tag…", onClick: () -> editTag(slot, id, name)},
+            colorLine,
             {label: "Move up", onClick: () -> move(id, -1)},
             {label: "Move down", onClick: () -> move(id, 1)},
         ]);
-        var ui = G.call("ui.BaseElement", "get_baseUI", slot);
         var menu = G.call("ui.BaseUI", "displayContextMenu", ui, [items, null]);
 
         if (menu != null) {
             G.call("ui.comp.ContextMenu", "set_treeClass", menu, ["game-context-menu"]);
+            tintArrows(menu);
+        }
+    }
+
+    // Tints the white sub menu arrow in the menu's text color.
+    static function tintArrows(root:Dynamic):Void {
+        for (child in G.elements(G.field(root, "children"))) {
+            var icon = G.field(child, "rightIcon");
+
+            if (icon != null) {
+                for (bitmap in G.elements(G.field(icon, "children"))) {
+                    var color = G.field(bitmap, "color");
+
+                    if (color != null) {
+                        G.call("h3d.Vector4Impl", "setColor", color, [MENU_TEXT | 0xFF000000]);
+                    }
+                }
+            }
+
+            tintArrows(child);
         }
     }
 
     static function editAlias(slot:Dynamic, id:String, name:String):Void {
-        var ui = G.call("ui.BaseElement", "get_baseUI", slot);
         var current = data.get(id).alias;
+        editText(slot, "Alias for " + name, "Only visible to you. Leave empty to remove.", current, ALIAS_MAX, id, value -> data.setAlias(id, value));
+    }
+
+    static function editTag(slot:Dynamic, id:String, name:String):Void {
+        var info = data.get(id);
+        var color = info.tagColor == null ? TagColors.DEFAULT : info.tagColor;
+        editText(slot, "Tag for " + name, "A short label like TANK or HEAL. Leave empty to remove.", info.tag, TAG_MAX, id,
+            value -> data.setTag(id, value, color));
+    }
+
+    // Opens the game's text dialog and stores the confirmed text with `save`.
+    static function editText(slot:Dynamic, title:String, description:String, current:Null<String>, max:Int, id:String, save:String->Void):Void {
+        var ui = G.call("ui.BaseElement", "get_baseUI", slot);
         var dialog = G.call("ui.BaseUI", "displayTextInputDialog", ui, [
-            "Alias for " + name,
-            "Only visible to you. Leave empty to remove.",
+            title,
+            description,
             current == null ? "" : current,
-            (value:Dynamic) -> change(() -> data.setAlias(id, G.text(value))),
+            (value:Dynamic) -> change(id, () -> save(G.text(value))),
             () -> {}
         ]);
         var input = G.field(G.field(dialog, "input"), "input");
-        G.set(input, "maxCharacters", ALIAS_MAX);
-        // Typing continues after the current alias, not in front of it.
+        G.set(input, "maxCharacters", max);
+        // Cursor after the current text.
         G.set(input, "cursorIndex", current == null ? 0 : current.length);
     }
 
-    // Moving starts a manual order from the list as currently shown.
+    // Escapes text for `ui.comp.FmtText` so it shows as typed: XML, `[` `]` (reference tags), `$` (`$icon(…)`).
+    static function escape(s:String):String {
+        s = StringTools.htmlEscape(s);
+        s = StringTools.replace(s, "[", "&#91;");
+        s = StringTools.replace(s, "]", "&#93;");
+
+        return StringTools.replace(s, "$", "&#36;");
+    }
+
+    // Moving switches to the manual order, starting from the shown list.
     static function move(id:String, delta:Int):Void {
-        change(() -> {
+        change(null, () -> {
             var shown = [for (c in G.elements(G.field(screen, "characters")))
                 ({
                     id:G.text(G.field(c, "heroID")), name:"", kind:"", level:0
@@ -143,8 +239,8 @@ class CharacterPlus {
         });
     }
 
-    // Applies a change, saves it and rebuilds the list.
-    static function change(apply:Void->Void):Void {
+    // Saves a change and redraws the slot of `id`, or the whole list for moves and tag sort or filter.
+    static function change(id:Null<String>, apply:Void->Void):Void {
         try {
             apply();
             file.save(data);
@@ -153,7 +249,9 @@ class CharacterPlus {
         }
 
         try {
-            if (screen != null && allCharacters != null) {
+            if (id != null && data.sort != Tag && data.filterTag == null) {
+                render(id);
+            } else if (screen != null && allCharacters != null) {
                 show();
             }
         } catch (e:Dynamic) {
