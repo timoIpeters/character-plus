@@ -1,0 +1,122 @@
+package characterplus;
+
+import hlx.runtime.ResolvedMember;
+
+/// Reflection helpers for game objects. Game objects stay in the game's HL module and are only
+/// read and called through these functions.
+class Game {
+    static var members:Map<String, ResolvedMember> = [];
+
+    /// Value of a field, or null when the object is null or has no such field.
+    public static function field(object:Dynamic, name:String):Dynamic {
+        if (object == null) {
+            return null;
+        }
+
+        try {
+            return HlxRuntime.resolveField(object, name);
+        } catch (_:Dynamic) {
+            return null;
+        }
+    }
+
+    /// Sets a field of a game object. Does nothing when the object is null.
+    public static function set(object:Dynamic, name:String, value:Dynamic):Void {
+        if (object != null) {
+            HlxRuntime.setField(object, name, value);
+        }
+    }
+
+    /// A game value as text, "" for null. Keeps all digits of an I64 such as `heroID`.
+    public static function text(value:Dynamic):String {
+        return value == null ? "" : Std.string(value);
+    }
+
+    /// A game value as Int, or `fallback` when it is null or not a number.
+    public static function integer(value:Dynamic, fallback:Int = 0):Int {
+        if (value == null) {
+            return fallback;
+        }
+
+        var n = Std.parseFloat(Std.string(value));
+
+        return Math.isFinite(n) ? Std.int(n) : fallback;
+    }
+
+    /// Runtime type name of a game object, e.g. `h2d.Text`.
+    public static function typeName(object:Dynamic):String {
+        return hl.Type.getDynamic(object).getTypeName();
+    }
+
+    // Looks up a method of a game type once and caches it. Throws when the game has no such method.
+    static function member(type:String, name:String):ResolvedMember {
+        var key = type + "." + name;
+
+        if (members.exists(key)) {
+            return members[key];
+        }
+
+        var t = HlxRuntime.resolveType(type);
+        var m = t == null ? null : HlxRuntime.resolveMember(t, name);
+
+        if (m == null) {
+            throw "Game member unavailable: " + key;
+        }
+
+        members[key] = m;
+
+        return m;
+    }
+
+    /// Calls the method `name` declared on game type `type`.
+    public static function call(type:String, name:String, object:Dynamic, ?args:Array<Dynamic>):Dynamic {
+        var all:Array<Dynamic> = [object];
+
+        if (args != null) {
+            for (a in args) {
+                all.push(a);
+            }
+        }
+
+        return HlxRuntime.callResolved(member(type, name), all);
+    }
+
+    /// Creates an instance of game type `type` through its constructor with `args`.
+    public static function create(type:String, args:Array<Dynamic>):Dynamic {
+        var t = HlxRuntime.resolveType(type);
+
+        if (t == null) {
+            throw "Game type unavailable: " + type;
+        }
+
+        return HlxRuntime.constructInstanceByName(t, args.length, args);
+    }
+
+    /// Elements of a game array (`hl.types.ArrayObj`, `ArrayDyn`) or of a list that holds one in `array`.
+    public static function elements(array:Dynamic):Array<Dynamic> {
+        if (array == null) {
+            return [];
+        }
+
+        var type = typeName(array);
+
+        if (type != "hl.types.ArrayObj" && type != "hl.types.ArrayDyn") {
+            return elements(field(array, "array"));
+        }
+
+        var count = integer(field(array, "length"));
+
+        return [for (i in 0...count) call(type, "getDyn", array, [i])];
+    }
+
+    /// A game `hl.types.ArrayObj` holding `items`. Game code can't read the mod's own arrays.
+    public static function gameArray(items:Array<Dynamic>):Dynamic {
+        var array = create("hl.types.ArrayObj", []);
+
+        for (item in items) {
+            call("hl.types.ArrayObj", "push", array, [item]);
+        }
+
+        return array;
+    }
+}
