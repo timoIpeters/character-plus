@@ -68,6 +68,11 @@ class CharacterPlusTest {
         check(ids(d.arrange(list)) == "4,1,3,2", "level high to low, ties in game order");
         d.sort = Tag;
         check(ids(d.arrange(list)) == "3,2,1,4", "tagged A-Z first, untagged after in game order");
+        d.setAlias("4", "alpha");
+        d.setAlias("1", "Beta");
+        d.sort = Alias;
+        check(ids(d.arrange(list)) == "4,1,2,3", "alias A-Z first, without alias after in game order");
+        check(SortMode.parse("alias") == Alias, "alias sort mode parses");
     }
 
     static function filtering():Void {

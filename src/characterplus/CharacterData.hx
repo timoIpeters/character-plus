@@ -6,12 +6,13 @@ import haxe.Json;
 enum abstract SortMode(String) to String {
     var Manual = "manual";
     var Name = "name";
+    var Alias = "alias";
     var Kind = "class";
     var Level = "level";
     var Tag = "tag";
 
     public static function parse(s:String):Null<SortMode> {
-        for (m in [Manual, Name, Kind, Level, Tag]) {
+        for (m in [Manual, Name, Alias, Kind, Level, Tag]) {
             if ((m : String) == s) {
                 return m;
             }
@@ -120,9 +121,10 @@ class CharacterData {
             var c = switch (sort) {
                 case Manual: compareInt(position(manual, a.id), position(manual, b.id));
                 case Name: compareText(a.name, b.name);
+                case Alias: compareLast(get(a.id).alias, get(b.id).alias);
                 case Kind: compareText(a.kind, b.kind);
                 case Level: compareInt(b.level, a.level);
-                case Tag: compareTag(get(a.id).tag, get(b.id).tag);
+                case Tag: compareLast(get(a.id).tag, get(b.id).tag);
             }
 
             return c != 0 ? c : compareInt(index.get(a.id), index.get(b.id));
@@ -294,8 +296,8 @@ class CharacterData {
         return p == null ? 0x7FFFFFFF : p;
     }
 
-    // Tagged characters first, A-Z by tag; untagged last.
-    static function compareTag(a:String, b:String):Int {
+    // A-Z, characters without a value last.
+    static function compareLast(a:String, b:String):Int {
         if (a == null || b == null) {
             return a == b ? 0 : (a == null ? 1 : -1);
         }
