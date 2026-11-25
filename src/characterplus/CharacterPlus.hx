@@ -133,47 +133,96 @@ class CharacterPlus {
         arranging = false;
     }
 
-    // Opens the right-click menu at the mouse, in the game's in-game menu style (`game-context-menu`).
-    static function openMenu(slot:Dynamic, id:String, name:String):Void {
-        var info = data.get(id);
-        var colorLine:Dynamic = {label: "Tag color", enabled: false};
-
-        // No sub menu without a tag: it would open on hover although the line is disabled.
-        if (info.tag != null) {
-            var current = tagColor(info);
-            colorLine = {
-                label: "Tag color",
-                subMenuType: G.enumValue("ui.comp.SubMenuType", "Separate"),
-                // No `checked`: its check box texture is missing in the main menu.
-                subMenu: G.gameArray([
-                    for (c in TagColors.PALETTE)
-                        {
-                            label: c.rgb == current ? c.name + " (current)" : c.name,
-                            onClick: () -> change(id, () -> data.setTag(id, info.tag, c.rgb)),
-                        }
-                ]),
-            };
-        }
-
-        var ui = G.call("ui.BaseElement", "get_baseUI", slot);
-        var items = G.gameArray([
-            {label: "Alias…", onClick: () -> editAlias(slot, id, name)},
-            {label: "Tag…", onClick: () -> editTag(slot, id, name)},
-            colorLine,
-            {label: "Move up", onClick: () -> move(id, -1)},
-            {label: "Move down", onClick: () -> move(id, 1)},
-        ]);
-        var menu = G.call("ui.BaseUI", "displayContextMenu", ui, [items, null]);
-
-        if (menu != null) {
-            G.call("ui.comp.ContextMenu", "set_treeClass", menu, ["game-context-menu"]);
-            tintArrows(menu);
+    @:hlx.postfix(ui.win.CharacterSelectScreen.init)
+    static function afterScreenInit(instance:Dynamic, result:Void):Void {
+        try {
+            SortButton.attach(instance, button -> openSortMenu(button));
+        } catch (e:Dynamic) {
+            log("sort button: " + Std.string(e));
         }
     }
 
-    // Tints the white sub menu arrow in the menu's text color.
-    static function tintArrows(root:Dynamic):Void {
+    // The right-click menu of a character.
+    static function openMenu(slot:Dynamic, id:String, name:String):Void {
+        var info = data.get(id);
+        var current = tagColor(info);
+        var colors = info.tag == null ? [] : [
+            for (c in TagColors.PALETTE)
+                choice(c.name, c.rgb == current, () -> change(id, () -> data.setTag(id, info.tag, c.rgb)))
+        ];
+        displayMenu(slot, [
+            {label: "Alias…", onClick: () -> editAlias(slot, id, name)},
+            {label: "Tag…", onClick: () -> editTag(slot, id, name)},
+            subMenu("Tag color", colors),
+            {label: "Move up", onClick: () -> move(id, -1)},
+            {label: "Move down", onClick: () -> move(id, 1)},
+        ]);
+    }
+
+    // The menu of the header's sort button.
+    static function openSortMenu(button:Dynamic):Void {
+        var sorts = [
+            {mode: Manual, label: "Manual order"},
+            {mode: Name, label: "Name"},
+            {mode: Alias, label: "Alias"},
+            {mode: Kind, label: "Class"},
+            {mode: Level, label: "Level"},
+            {mode: Tag, label: "Tag"},
+        ];
+        var filters = data.tags().length == 0 ? [] : [choice("All", data.filterTag == null, () -> change(null, () -> data.filterTag = null))];
+
+        for (tag in data.tags()) {
+            var active = data.filterTag != null && data.filterTag.toLowerCase() == tag.toLowerCase();
+            filters.push(choice(escape(tag), active, () -> change(null, () -> data.filterTag = tag)));
+        }
+
+        displayMenu(button, [
+            subMenu("Sort by", [for (s in sorts) choice(s.label, data.sort == s.mode, () -> change(null, () -> data.sort = s.mode))]),
+            subMenu("Filter by tag", filters),
+        ]);
+    }
+
+    // A menu line; the current choice is marked "(current)". No `checked`: its check box texture is
+    // missing in the main menu.
+    static function choice(label:String, current:Bool, onClick:Void->Void):Dynamic {
+        return {label: current ? label + " (current)" : label, onClick: onClick};
+    }
+
+    // A line with a sub menu, or a disabled line without one when there are no items: the game opens
+    // a sub menu on hover even when its line is disabled.
+    static function subMenu(label:String, items:Array<Dynamic>):Dynamic {
+        if (items.length == 0) {
+            return {label: label, enabled: false};
+        }
+
+        return {
+            label: label,
+            subMenuType: G.enumValue("ui.comp.SubMenuType", "Separate"),
+            subMenu: G.gameArray(items),
+        };
+    }
+
+    // Opens a menu at the mouse, in the game's in-game menu style (`game-context-menu`).
+    static function displayMenu(owner:Dynamic, items:Array<Dynamic>):Void {
+        var ui = G.call("ui.BaseElement", "get_baseUI", owner);
+        var menu = G.call("ui.BaseUI", "displayContextMenu", ui, [G.gameArray(items), null]);
+
+        if (menu != null) {
+            G.call("ui.comp.ContextMenu", "set_treeClass", menu, ["game-context-menu"]);
+            adjustLines(menu);
+        }
+    }
+
+    // On every menu line: the white sub menu arrow gets the menu's text color, and an open sub menu
+    // closes as soon as the mouse leaves its line, so two sub menus never overlap. The game's CSS sets
+    // `visible-delay: 0.3` and applies it again on every hover, so 0 goes in as an inline style.
+    static function adjustLines(root:Dynamic):Void {
         for (child in G.elements(G.field(root, "children"))) {
+            if (G.field(child, "visibleDelay") != null) {
+                G.call("domkit.Properties", "initStyle", G.field(child, "dom"), ["visible-delay", 0.0]);
+                G.set(child, "visibleDelay", 0.0);
+            }
+
             var icon = G.field(child, "rightIcon");
 
             if (icon != null) {
@@ -186,7 +235,7 @@ class CharacterPlus {
                 }
             }
 
-            tintArrows(child);
+            adjustLines(child);
         }
     }
 
