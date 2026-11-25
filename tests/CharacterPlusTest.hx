@@ -1,10 +1,22 @@
+import characterplus.CharacterData;
+import characterplus.CharacterFile;
 import characterplus.Version;
+import sys.FileSystem;
+import sys.io.File;
 
 class CharacterPlusTest {
+    static inline var TMP = "build/test-tmp";
+
     static var failures = 0;
 
     static function main():Void {
         version();
+        info();
+        sorting();
+        filtering();
+        manualOrder();
+        json();
+        file();
 
         if (failures > 0) {
             Sys.println(failures + " check(s) failed");
@@ -16,6 +28,141 @@ class CharacterPlusTest {
 
     static function version():Void {
         check(~/^\d+\.\d+\.\d+$/.match(Version.VERSION), "VERSION is x.y.z");
+    }
+
+    static function info():Void {
+        var d = new CharacterData();
+        d.setAlias("1", "  Main tank ");
+        d.setTag("1", "TANK", 0x12345678);
+        d.setNote("1", "farming");
+        check(d.get("1").alias == "Main tank", "alias trimmed");
+        check(d.get("1").tagColor == 0x345678, "tag color is RGB");
+        d.setTag("1", " ", 0xFF0000);
+        check(d.get("1").tag == null && d.get("1").tagColor == null, "empty tag removes tag and color");
+        d.setAlias("1", "");
+        d.setNote("1", null);
+        check(d.toJson().indexOf("\"1\"") < 0, "character without data is not stored");
+        check(d.get("2").alias == null, "unknown character is empty");
+        check(throws(() -> d.setAlias("12.5", "x")), "non-integer id refused");
+        check(CharacterData.validId("-9223372036854775808"), "negative I64 id accepted");
+        d.setTag("1", "dps", 0);
+        d.setTag("2", "DPS", 0);
+        d.setTag("3", "Heal", 0);
+        check(d.tags().join(",").toLowerCase() == "dps,heal", "tags distinct and A-Z, case-insensitive");
+    }
+
+    static function sorting():Void {
+        var d = new CharacterData();
+        d.setTag("2", "heal", 0);
+        d.setTag("3", "Dps", 0);
+        var list = entries();
+        d.sort = Manual;
+        check(ids(d.arrange(list)) == "1,2,3,4", "manual without order keeps game order");
+        d.sort = Name;
+        check(ids(d.arrange(list)) == "3,1,4,2", "name A-Z, case-insensitive");
+        d.sort = Kind;
+        check(ids(d.arrange(list)) == "2,4,1,3", "class A-Z, ties in game order");
+        d.sort = Level;
+        check(ids(d.arrange(list)) == "4,1,3,2", "level high to low, ties in game order");
+        d.sort = Tag;
+        check(ids(d.arrange(list)) == "3,2,1,4", "tagged A-Z first, untagged after in game order");
+    }
+
+    static function filtering():Void {
+        var d = new CharacterData();
+        d.setTag("2", "Alt", 0);
+        d.setTag("4", "alt", 0);
+        d.filterTag = "ALT";
+        check(ids(d.arrange(entries())) == "2,4", "filter by tag, case-insensitive");
+        d.filterTag = "gone";
+        check(ids(d.arrange(entries())) == "1,2,3,4", "filter on a tag nobody has shows all");
+    }
+
+    static function manualOrder():Void {
+        var d = new CharacterData();
+        var list = entries();
+        d.move(d.arrange(list), "3", -2);
+        check(ids(d.arrange(list)) == "3,1,2,4", "move up two");
+        d.move(d.arrange(list), "3", 10);
+        check(ids(d.arrange(list)) == "1,2,4,3", "move past the end stops at the end");
+        d.setTag("1", "x", 0);
+        d.setTag("3", "x", 0);
+        d.filterTag = "x";
+        d.move(d.arrange(list), "3", -1);
+        d.filterTag = null;
+        check(ids(d.arrange(list)) == "3,1,2,4", "move in a filtered list keeps hidden characters after");
+        var added = list.concat([{id: "9", name: "New", kind: "a", level: 1}]);
+        check(ids(d.arrange(added)) == "3,1,2,4,9", "new character goes to the end");
+    }
+
+    static function json():Void {
+        var d = new CharacterData();
+        d.sort = Level;
+        d.filterTag = "alt";
+        d.setAlias("123456789012345678", "Main");
+        d.setTag("123456789012345678", "TANK", 0xFF8800);
+        d.setNote("5", "note");
+        d.move(d.arrange(entries()), "2", 1);
+        var back = CharacterData.fromJson(d.toJson());
+        check(back.toJson() == d.toJson(), "json round trip");
+        check(back.get("123456789012345678").alias == "Main", "long id kept as text");
+        check(throws(() -> CharacterData.fromJson('{"version":2,"characters":{}}')), "unknown version refused");
+        check(throws(() -> CharacterData.fromJson('{"version":1,"characters":{"abc":{}}}')), "invalid id refused");
+        check(throws(() -> CharacterData.fromJson('{"version":1}')), "missing characters refused");
+        check(throws(() -> CharacterData.fromJson("{oops")), "broken json refused");
+        var loose = CharacterData.fromJson('{"version":1,"sort":"nope","characters":{"1":{"alias":5,"tag":"t","tagColor":"red"}}}');
+        check(loose.sort == Manual && loose.get("1").alias == null && loose.get("1").tagColor == null, "wrong field types are dropped");
+    }
+
+    static function file():Void {
+        if (FileSystem.exists(TMP)) {
+            for (f in FileSystem.readDirectory(TMP)) {
+                FileSystem.deleteFile(TMP + "/" + f);
+            }
+        }
+
+        var path = TMP + "/characters.json";
+        var errors = [];
+        var f = new CharacterFile(path);
+        var d = f.load(e -> errors.push(e));
+        check(errors.length == 0 && d.get("1").alias == null, "missing file gives empty data");
+        d.setAlias("1", "first");
+        f.save(d);
+        d.setAlias("1", "second");
+        f.save(d);
+        check(File.getContent(path + ".bak").indexOf("first") > 0, "previous file kept as .bak");
+        check(new CharacterFile(path).load(e -> errors.push(e)).get("1").alias == "second", "saved data loads");
+        FileSystem.deleteFile(path);
+        check(new CharacterFile(path).load(e -> errors.push(e)).get("1").alias == "first", "falls back to .bak");
+        File.saveContent(path, "{broken");
+        var broken = new CharacterFile(path);
+        broken.load(e -> errors.push(e));
+        check(errors.length == 1 && !broken.writable, "unreadable file reported, not writable");
+        check(throws(() -> broken.save(new CharacterData())), "unreadable file is not overwritten");
+        check(File.getContent(path) == "{broken", "unreadable file unchanged");
+    }
+
+    static function entries():Array<ListEntry> {
+        return [
+            {id: "1", name: "Bram", kind: "mage", level: 30},
+            {id: "2", name: "zed", kind: "archer", level: 10},
+            {id: "3", name: "aria", kind: "rogue", level: 30},
+            {id: "4", name: "Cole", kind: "archer", level: 50},
+        ];
+    }
+
+    static function ids(list:Array<ListEntry>):String {
+        return [for (e in list) e.id].join(",");
+    }
+
+    static function throws(f:Void->Void):Bool {
+        try {
+            f();
+        } catch (e:Dynamic) {
+            return true;
+        }
+
+        return false;
     }
 
     static function check(ok:Bool, name:String):Void {
