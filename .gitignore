@@ -1,0 +1,15 @@
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/CLAUDE.md
+!/compile.hxml
+!/test.hxml
+!/release.sh
+!/hxformat.json
+!/.githooks/
+!/src/
+!/tests/
+!/research/
+/research/internal/
+*:Zone.Identifier
