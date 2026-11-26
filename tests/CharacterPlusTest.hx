@@ -42,13 +42,11 @@ class CharacterPlusTest {
         var d = new CharacterData();
         d.setAlias("1", "  Main tank ");
         d.setTag("1", "TANK", 0x12345678);
-        d.setNote("1", "farming");
         check(d.get("1").alias == "Main tank", "alias trimmed");
         check(d.get("1").tagColor == 0x345678, "tag color is RGB");
         d.setTag("1", " ", 0xFF0000);
         check(d.get("1").tag == null && d.get("1").tagColor == null, "empty tag removes tag and color");
         d.setAlias("1", "");
-        d.setNote("1", null);
         check(d.toJson().indexOf("\"1\"") < 0, "character without data is not stored");
         check(d.get("2").alias == null, "unknown character is empty");
         check(throws(() -> d.setAlias("12.5", "x")), "non-integer id refused");
@@ -127,7 +125,7 @@ class CharacterPlusTest {
         d.filterTag = "alt";
         d.setAlias("123456789012345678", "Main");
         d.setTag("123456789012345678", "TANK", 0xFF8800);
-        d.setNote("5", "note");
+        d.setAlias("5", "second");
         d.move(d.arrange(entries()), "2", 1);
         var back = CharacterData.fromJson(d.toJson());
         check(back.toJson() == d.toJson(), "json round trip");

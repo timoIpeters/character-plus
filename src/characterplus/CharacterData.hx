@@ -27,7 +27,6 @@ typedef CharacterInfo = {
     ?alias:String,
     ?tag:String,
     ?tagColor:Int,
-    ?note:String,
 }
 
 /// One entry of the game's character list, reduced to what sorting and filtering need.
@@ -74,10 +73,6 @@ class CharacterData {
             info.tag = clean(text);
             info.tagColor = info.tag == null ? null : color & 0xFFFFFF;
         });
-    }
-
-    public function setNote(id:String, note:String):Void {
-        update(id, info -> info.note = clean(note));
     }
 
     /// Distinct tags of all characters, case-insensitive, A-Z. A tag spelled differently on several
@@ -254,13 +249,11 @@ class CharacterData {
                 alias: textField(v.alias),
                 tag: textField(v.tag),
                 tagColor: Std.isOfType(v.tagColor, Int) ? v.tagColor : null,
-                note: textField(v.note),
             };
             data.update(id, i -> {
                 i.alias = info.alias;
                 i.tag = info.tag;
                 i.tagColor = info.tag == null ? null : info.tagColor;
-                i.note = info.note;
             });
         }
 
