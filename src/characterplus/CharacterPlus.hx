@@ -17,6 +17,16 @@ private typedef SlotView = {
     badge:Null<TagBadge>,
 }
 
+/// Where the rebuilt list is scrolled to.
+private enum ScrollTarget {
+    /// The start of the list: a new order or other characters.
+    Top;
+    /// Where it was: the same characters, drawn anew.
+    Keep;
+    /// Just far enough to show the character with this `heroID`, e.g. after moving it.
+    Reveal(id:String);
+}
+
 /// Character selection improvements: aliases, colored tags, a sortable and filterable list, and number keys.
 /// Right-click a character for its menu; the header's button sorts and filters. Data:
 /// `hlx/config/character-plus/characters.json`, settings: Esc → Mod Settings (Better Mod Settings).
@@ -207,19 +217,22 @@ class CharacterPlus {
         }
     }
 
-    // Rebuilds the open list.
-    static function refreshList():Void {
+    // Rebuilds the open list; a settings change keeps its scroll position.
+    static function refreshList(scroll:ScrollTarget = Keep):Void {
         try {
             if (screen != null && allCharacters != null) {
-                show();
+                show(scroll);
             }
         } catch (e:Dynamic) {
             log("refresh failed: " + Std.string(e));
         }
     }
 
-    // Arranges the game's full list and hands it to the game.
-    static function show():Void {
+    // Arranges the game's full list and hands it to the game. The game's rebuild starts at the top of the list.
+    static function show(scroll:ScrollTarget = Top):Void {
+        // Null before the screen's first init.
+        var position:Null<Float> = G.field(G.field(screen, "characterButtons"), "scrollPosY");
+        var scrolled = position == null ? 0.0 : position;
         var byId = new Map<String, Dynamic>();
         var entries:Array<ListEntry> = [];
         var all = G.elements(allCharacters);
@@ -248,6 +261,34 @@ class CharacterPlus {
         }
 
         arranging = false;
+
+        if (scroll != Top) {
+            // Now and once more next frame: the new list may only get its final size from the game's
+            // CSS then. `set_scrollPosY` limits the position to the new list's length.
+            applyScroll(scroll, scrolled);
+            G.call("ui.UIElement", "waitNextFrame", screen, [() -> applyScroll(scroll, scrolled)]);
+        }
+    }
+
+    static function applyScroll(scroll:ScrollTarget, scrolled:Float):Void {
+        var list = screen == null ? null : G.field(screen, "characterButtons");
+
+        if (list == null) {
+            return;
+        }
+
+        switch (scroll) {
+            case Keep:
+                G.call("h2d.Flow", "set_scrollPosY", list, [scrolled]);
+            case Reveal(id):
+                var view = views.get(id);
+
+                if (view != null) {
+                    G.call("h2d.Flow", "set_scrollPosY", list, [scrolled]);
+                    G.call("h2d.Flow", "scrollIntoView", list, [view.slot]);
+                }
+            case Top:
+        }
     }
 
     // The character selection closed (logged in, or opened character creation). Settings changes then
@@ -459,7 +500,7 @@ class CharacterPlus {
 
     // Moving switches to the manual order, starting from the shown list.
     static function move(id:String, delta:Int):Void {
-        change(null, () -> {
+        change(null, Reveal(id), () -> {
             var shown = [for (s in shownIds())
                 ({
                     id:s, name:"", kind:"", level:0
@@ -469,9 +510,9 @@ class CharacterPlus {
         });
     }
 
-    // Saves a change and redraws the slot of `id`. The whole list is rebuilt when `id` is null (moves) or
-    // the order or filter depends on alias or tag.
-    static function change(id:Null<String>, apply:Void->Void):Void {
+    // Saves a change and redraws the slot of `id`. The whole list is rebuilt when `id` is null (sort, filter,
+    // moves) or the order or filter depends on alias or tag; `scroll` says where it is scrolled to then.
+    static function change(id:Null<String>, ?scroll:ScrollTarget, apply:Void->Void):Void {
         try {
             apply();
             file.save(data);
@@ -481,7 +522,7 @@ class CharacterPlus {
         }
 
         if (id == null || data.sort == Tag || data.sort == Alias || data.filterTag != null) {
-            refreshList();
+            refreshList(scroll != null ? scroll : (id == null ? Top : Keep));
             return;
         }
 
