@@ -111,8 +111,14 @@ class CharacterPlusTest {
         d.move(d.arrange(list), "3", -1);
         d.filterTag = null;
         check(ids(d.arrange(list)) == "3,2,4,1", "move in a filtered list keeps hidden characters in place");
+        check(d.hasManualOrder(), "manual order stored after a move");
         var added = list.concat([{id: "9", name: "New", kind: "a", level: 1}]);
         check(ids(d.arrange(added)) == "3,2,4,1,9", "new character goes to the end");
+        d.resetOrder();
+        d.filterTag = null;
+        d.sort = Manual;
+        check(!d.hasManualOrder() && ids(d.arrange(list)) == "1,2,3,4", "reset manual order gives the game's order");
+        check(new CharacterData().hasManualOrder() == false, "no manual order at first");
     }
 
     static function json():Void {
