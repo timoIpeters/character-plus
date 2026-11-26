@@ -16,7 +16,7 @@ class NumberKeys {
     // Seconds since the screen's last update in which a key still counts. A closed screen doesn't update.
     static inline var OPEN_WINDOW = 0.5;
 
-    // Cached result of `count`, -1 until read.
+    // Cached result of `limitOfGame`, -1 until read.
     static var limit = -1;
     static var boundScreen:Dynamic;
     static var listening = false;
@@ -113,20 +113,37 @@ class NumberKeys {
         }
     }
 
-    /// How many places have a number key: the game's character limit (`Const.ServerSettings.Account_MaxCharacters`),
-    /// at most 9.
+    /// How many places have a number key: the game's character limit, at most 9.
     public static function count():Int {
+        var max = limitOfGame();
+
+        return max > MAX_KEYS ? MAX_KEYS : max;
+    }
+
+    /// The game's character limit (`Const.ServerSettings.Account_MaxCharacters`).
+    public static function limitOfGame():Int {
         if (limit < 0) {
             var max = G.integer(G.field(G.staticField("Const", "ServerSettings"), "Account_MaxCharacters"), DEFAULT_LIMIT);
-            limit = max < 1 ? DEFAULT_LIMIT : (max > MAX_KEYS ? MAX_KEYS : max);
+            limit = max < 1 ? DEFAULT_LIMIT : max;
         }
 
         return limit;
     }
 
+    // While text is typed, a menu is open or another window (e.g. the Esc game menu) is shown.
     static function blocked(screen:Dynamic):Bool {
         var ui = G.call("ui.BaseElement", "get_baseUI", screen);
 
-        return G.call("ui.BaseUI", "getFocusedTextInput", ui) != null || G.call("ui.BaseUI", "hasContextMenu", ui) == true;
+        if (G.call("ui.BaseUI", "getFocusedTextInput", ui) != null || G.call("ui.BaseUI", "hasContextMenu", ui) == true) {
+            return true;
+        }
+
+        for (window in G.elements(G.field(ui, "windows"))) {
+            if (window != screen && G.field(window, "visible") == true) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
