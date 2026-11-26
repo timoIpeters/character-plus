@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a release: runs the tests, compiles the mod and packs it with README.md and LICENSE into
+# Builds a release: runs the tests, compiles the mod, writes configFormats.json and packs it with README.md and LICENSE into
 # build/release/character-plus-<version>.zip with hlx/mods/character-plus/ inside (for Vortex or extracting
 # into the Farever folder). The version comes from src/characterplus/Version.hx.
 #
@@ -25,6 +25,7 @@ stage="build/release/stage/hlx/mods/character-plus"
 rm -rf build/release/stage
 mkdir -p "$stage"
 cp build/character-plus/character-plus.hl "$stage/"
+haxe formats.hxml "$stage/configFormats.json" > /dev/null
 cp README.md LICENSE "$stage/"
 
 zip="build/release/character-plus-$version.zip"

@@ -5,6 +5,8 @@
 !/CLAUDE.md
 !/compile.hxml
 !/test.hxml
+!/formats.hxml
+!/tools/
 !/release.sh
 !/hxformat.json
 !/.githooks/
