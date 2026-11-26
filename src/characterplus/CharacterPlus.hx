@@ -1,5 +1,6 @@
 package characterplus;
 
+import haxe.ds.ObjectMap;
 import hlx.runtime.HlxPrefixControl;
 import characterplus.CharacterData;
 import characterplus.Game as G;
@@ -32,6 +33,8 @@ class CharacterPlus {
     static var arranging = false;
     // Slots of the open list by `heroID`, to redraw a single slot.
     static var views:Map<String, SlotView> = [];
+    // Sub menu lines of the mod's open menu. Only one menu is open at a time.
+    static var subMenuLines = new ObjectMap<Dynamic, Bool>();
 
     static function main():Void {
         log("version " + Version.VERSION);
@@ -133,6 +136,28 @@ class CharacterPlus {
         arranging = false;
     }
 
+    // A sub menu stays open 0.3 s after the mouse leaves its line (`visible-delay` in the game's CSS),
+    // so the mouse can reach it. When another sub menu of the mod's menu opens, the previous one
+    // closes at once instead, so they never overlap.
+    @:hlx.postfix(ui.comp.ContextMenuLine.updateMenu)
+    static function afterUpdateMenu(line:Dynamic, result:Void):Void {
+        if (!subMenuLines.exists(line) || G.field(line, "isOpen") != true) {
+            return;
+        }
+
+        try {
+            for (other in subMenuLines.keys()) {
+                if (other != line && G.field(other, "isOpen") == true) {
+                    G.set(other, "isOpen", false);
+                    G.set(other, "visibleTimer", 0.0);
+                    G.call("domkit.Properties", "toggleClass", G.field(G.field(other, "subContextMenu"), "dom"), ["hidden", true]);
+                }
+            }
+        } catch (e:Dynamic) {
+            log("sub menu: " + Std.string(e));
+        }
+    }
+
     @:hlx.postfix(ui.win.CharacterSelectScreen.init)
     static function afterScreenInit(instance:Dynamic, result:Void):Void {
         try {
@@ -209,23 +234,19 @@ class CharacterPlus {
 
         if (menu != null) {
             G.call("ui.comp.ContextMenu", "set_treeClass", menu, ["game-context-menu"]);
+            subMenuLines = new ObjectMap();
             adjustLines(menu);
         }
     }
 
-    // On every menu line: the white sub menu arrow gets the menu's text color, and an open sub menu
-    // closes as soon as the mouse leaves its line, so two sub menus never overlap. The game's CSS sets
-    // `visible-delay: 0.3` and applies it again on every hover, so 0 goes in as an inline style.
+    // Remembers the sub menu lines and gives their white arrow the menu's text color.
     static function adjustLines(root:Dynamic):Void {
         for (child in G.elements(G.field(root, "children"))) {
-            if (G.field(child, "visibleDelay") != null) {
-                G.call("domkit.Properties", "initStyle", G.field(child, "dom"), ["visible-delay", 0.0]);
-                G.set(child, "visibleDelay", 0.0);
-            }
-
             var icon = G.field(child, "rightIcon");
 
             if (icon != null) {
+                subMenuLines.set(child, true);
+
                 for (bitmap in G.elements(G.field(icon, "children"))) {
                     var color = G.field(bitmap, "color");
 
