@@ -4,6 +4,7 @@ import haxe.ds.ObjectMap;
 import sys.FileSystem;
 import sys.io.File;
 import hlx.runtime.HlxPrefixControl;
+import hlx.runtime.HlxPrefixResult;
 import characterplus.BadgeTheme;
 import characterplus.CharacterData;
 import characterplus.Game as G;
@@ -43,6 +44,11 @@ class CharacterPlus {
     static var allCharacters:Dynamic;
     // True while the mod's own setCharacterList call runs.
     static var arranging = false;
+    // The open screen's "Create character" button and the number of characters before filtering.
+    static var createButton:Dynamic;
+    static var characterTotal = 0;
+    // A failed save is shown once per session in a dialog; later ones only go to hlx.log.
+    static var saveErrorShown = false;
     // Slots of the open list by `heroID`, to redraw a single slot.
     static var views:Map<String, SlotView> = [];
     // Sub menu lines of the mod's open menu. Only one menu is open at a time.
@@ -212,8 +218,10 @@ class CharacterPlus {
     static function show():Void {
         var byId = new Map<String, Dynamic>();
         var entries:Array<ListEntry> = [];
+        var all = G.elements(allCharacters);
+        characterTotal = all.length;
 
-        for (c in G.elements(allCharacters)) {
+        for (c in all) {
             var header = G.field(c, "header");
             var e:ListEntry = {
                 id: G.text(G.field(c, "heroID")),
@@ -236,6 +244,31 @@ class CharacterPlus {
         }
 
         arranging = false;
+    }
+
+    // The character selection closed (logged in, or opened character creation). Settings changes then
+    // don't rebuild a list nobody sees.
+    @:hlx.postfix(ui.win.BaseWindow.onRemove)
+    static function afterWindowRemove(window:Dynamic, result:Void):Void {
+        if (window == screen) {
+            screen = null;
+            allCharacters = null;
+            createButton = null;
+            views = [];
+        }
+    }
+
+    // The game enables "Create character" while its list is shorter than the character limit. With a
+    // filter its list is the filtered one, so the full count decides here.
+    @:hlx.prefix(ui.UIElement.set_enable)
+    static function beforeSetEnable(element:Dynamic, value:Bool):HlxPrefixResult<Bool> {
+        if (!value || element != createButton || characterTotal < NumberKeys.limitOfGame()) {
+            return Continue;
+        }
+
+        G.call("ui.UIElement", "set_enable", element, [false]);
+
+        return SkipWith(false);
     }
 
     // A sub menu stays open 0.3 s after the mouse leaves its line (`visible-delay` in the game's CSS),
@@ -262,6 +295,8 @@ class CharacterPlus {
 
     @:hlx.postfix(ui.win.CharacterSelectScreen.init)
     static function afterScreenInit(instance:Dynamic, result:Void):Void {
+        createButton = G.field(instance, "createCharacterButton");
+
         try {
             SortButton.attach(instance, button -> openSortMenu(button));
         } catch (e:Dynamic) {
@@ -424,6 +459,7 @@ class CharacterPlus {
             file.save(data);
         } catch (e:Dynamic) {
             log("not saved: " + Std.string(e));
+            showSaveError();
         }
 
         if (id == null || data.sort == Tag || data.sort == Alias || data.filterTag != null) {
@@ -435,6 +471,27 @@ class CharacterPlus {
             render(id);
         } catch (e:Dynamic) {
             log("refresh failed: " + Std.string(e));
+        }
+    }
+
+    // Tells the player once per session that changes aren't saved, e.g. because `characters.json` couldn't
+    // be read at start and is kept unchanged.
+    static function showSaveError():Void {
+        if (saveErrorShown || screen == null) {
+            return;
+        }
+
+        saveErrorShown = true;
+
+        try {
+            var ui = G.call("ui.BaseElement", "get_baseUI", screen);
+            G.call("ui.BaseUI", "displayInfoDialog", ui, [
+                "Character Plus",
+                escape("Your changes can't be saved, they last until the game closes. Details in hlx/logs/hlx.log."),
+                () -> {}
+            ]);
+        } catch (e:Dynamic) {
+            log("save error dialog: " + Std.string(e));
         }
     }
 

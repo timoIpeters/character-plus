@@ -57,6 +57,13 @@ class CharacterPlusTest {
         d.setTag("2", "DPS", 0);
         d.setTag("3", "Heal", 0);
         check(d.tags().join(",").toLowerCase() == "dps,heal", "tags distinct and A-Z, case-insensitive");
+        d.setTag("10", "Dps", 0);
+        check(d.tags().indexOf("dps") >= 0, "oldest character's spelling of a shared tag");
+        var ordered = new CharacterData();
+        ordered.setTag("100", "Alt", 0);
+        ordered.setTag("20", "ALT", 0);
+        ordered.setTag("3", "alt", 0);
+        check(ordered.tags().join(",") == "alt", "lowest heroID wins, compared as a number");
     }
 
     static function sorting():Void {
@@ -103,9 +110,9 @@ class CharacterPlusTest {
         d.filterTag = "x";
         d.move(d.arrange(list), "3", -1);
         d.filterTag = null;
-        check(ids(d.arrange(list)) == "3,1,2,4", "move in a filtered list keeps hidden characters after");
+        check(ids(d.arrange(list)) == "3,2,4,1", "move in a filtered list keeps hidden characters in place");
         var added = list.concat([{id: "9", name: "New", kind: "a", level: 1}]);
-        check(ids(d.arrange(added)) == "3,1,2,4,9", "new character goes to the end");
+        check(ids(d.arrange(added)) == "3,2,4,1,9", "new character goes to the end");
     }
 
     static function json():Void {

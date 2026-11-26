@@ -80,13 +80,18 @@ class CharacterData {
         update(id, info -> info.note = clean(note));
     }
 
-    /// Distinct tags of all characters, case-insensitive, A-Z.
+    /// Distinct tags of all characters, case-insensitive, A-Z. A tag spelled differently on several
+    /// characters is shown as the oldest character (lowest `heroID`) spells it.
     public function tags():Array<String> {
         var seen = new Map<String, String>();
+        var ids = [for (id in characters.keys()) id];
+        ids.sort(compareId);
 
-        for (info in characters) {
-            if (info.tag != null && !seen.exists(info.tag.toLowerCase())) {
-                seen.set(info.tag.toLowerCase(), info.tag);
+        for (id in ids) {
+            var tag = characters.get(id).tag;
+
+            if (tag != null && !seen.exists(tag.toLowerCase())) {
+                seen.set(tag.toLowerCase(), tag);
             }
         }
 
@@ -134,6 +139,7 @@ class CharacterData {
     }
 
     /// Moves a character by `delta` places in the shown list and stores that as the manual order.
+    /// Characters hidden by the filter keep their places.
     public function move(shown:Array<ListEntry>, id:String, delta:Int):Void {
         var ids = [for (e in shown) e.id];
         var from = ids.indexOf(id);
@@ -154,8 +160,18 @@ class CharacterData {
 
         ids.splice(from, 1);
         ids.insert(to, id);
-        // Characters hidden by the filter keep their stored place after the shown ones.
-        order = ids.concat(order.filter(o -> ids.indexOf(o) < 0));
+        // The shown characters take the places the shown characters had in the full order, in their new
+        // order; the places in between stay with the hidden ones.
+        var full = order.concat([for (s in shown) if (order.indexOf(s.id) < 0) s.id]);
+        var next = 0;
+
+        for (i in 0...full.length) {
+            if (ids.indexOf(full[i]) >= 0) {
+                full[i] = ids[next++];
+            }
+        }
+
+        order = full;
     }
 
     public function toJson():String {
@@ -310,6 +326,20 @@ class CharacterData {
         b = b == null ? "" : b.toLowerCase();
 
         return a < b ? -1 : (a > b ? 1 : 0);
+    }
+
+    // `heroID` text by number, also beyond the Int range: shorter is smaller, same length compares as text.
+    static function compareId(a:String, b:String):Int {
+        var na = StringTools.startsWith(a, "-");
+        var nb = StringTools.startsWith(b, "-");
+
+        if (na != nb) {
+            return na ? -1 : 1;
+        }
+
+        var c = a.length != b.length ? compareInt(a.length, b.length) : (a < b ? -1 : (a > b ? 1 : 0));
+
+        return na ? -c : c;
     }
 
     static function compareInt(a:Int, b:Int):Int {
