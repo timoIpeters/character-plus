@@ -400,7 +400,19 @@ class CharacterPlus {
         displayMenu(button, [
             subMenu("Sort by", [for (s in sorts) choice(s.label, data.sort == s.mode, () -> change(null, () -> data.sort = s.mode))]),
             subMenu("Filter by tag", filters),
-            {label: "Reset", enabled: !isDefault, onClick: () -> change(null, resetSortAndFilter)},
+            {label: "Reset sort and filter", enabled: !isDefault, onClick: () -> change(null, resetSortAndFilter)},
+            {label: "Reset manual order…", enabled: data.hasManualOrder(), onClick: () -> confirmResetOrder(button)},
+        ]);
+    }
+
+    // The manual order took work to build and can't be restored, so the game's yes/no dialog asks first.
+    static function confirmResetOrder(owner:Dynamic):Void {
+        var ui = G.call("ui.BaseElement", "get_baseUI", owner);
+        G.call("ui.BaseUI", "displayYesNoDialog", ui, [
+            "Reset manual order",
+            "Reset the manual order to the game's order? This can't be undone.",
+            () -> change(null, () -> data.resetOrder()),
+            (_:Bool) -> {}
         ]);
     }
 

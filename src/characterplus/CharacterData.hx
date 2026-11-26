@@ -138,6 +138,16 @@ class CharacterData {
         return result;
     }
 
+    /// Whether a manual order is stored. Without one, the manual order is the game's order.
+    public function hasManualOrder():Bool {
+        return order.length > 0;
+    }
+
+    /// Forgets the manual order, so it is the game's order again.
+    public function resetOrder():Void {
+        order = [];
+    }
+
     /// Moves a character by `delta` places in the shown list and stores that as the manual order.
     /// Characters hidden by the filter keep their places.
     public function move(shown:Array<ListEntry>, id:String, delta:Int):Void {
