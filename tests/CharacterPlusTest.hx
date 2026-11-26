@@ -54,14 +54,15 @@ class CharacterPlusTest {
         d.setTag("1", "dps", 0);
         d.setTag("2", "DPS", 0);
         d.setTag("3", "Heal", 0);
-        check(d.tags().join(",").toLowerCase() == "dps,heal", "tags distinct and A-Z, case-insensitive");
+        check(d.tags(["1", "2", "3"]).join(",").toLowerCase() == "dps,heal", "tags distinct and A-Z, case-insensitive");
         d.setTag("10", "Dps", 0);
-        check(d.tags().indexOf("dps") >= 0, "oldest character's spelling of a shared tag");
+        check(d.tags(["1", "2", "3", "10"]).indexOf("dps") >= 0, "oldest character's spelling of a shared tag");
+        check(d.tags(["1", "2"]).join(",").toLowerCase() == "dps", "tags only of present characters");
         var ordered = new CharacterData();
         ordered.setTag("100", "Alt", 0);
         ordered.setTag("20", "ALT", 0);
         ordered.setTag("3", "alt", 0);
-        check(ordered.tags().join(",") == "alt", "lowest heroID wins, compared as a number");
+        check(ordered.tags(["100", "20", "3"]).join(",") == "alt", "lowest heroID wins, compared as a number");
     }
 
     static function sorting():Void {
@@ -160,10 +161,15 @@ class CharacterPlusTest {
         check(new CharacterFile(path).load(e -> errors.push(e)).get("1").alias == "first", "falls back to .bak");
         File.saveContent(path, "{broken");
         var broken = new CharacterFile(path);
-        broken.load(e -> errors.push(e));
+        var shown = broken.load(e -> errors.push(e));
         check(errors.length == 1 && !broken.writable, "unreadable file reported, not writable");
+        check(shown.get("1").alias == "first", "unreadable file shown from .bak");
         check(throws(() -> broken.save(new CharacterData())), "unreadable file is not overwritten");
         check(File.getContent(path) == "{broken", "unreadable file unchanged");
+        FileSystem.deleteFile(path + ".bak");
+        var noBackup = new CharacterFile(path);
+        check(noBackup.load(e -> errors.push(e)).get("1").alias == null
+            && !noBackup.writable, "unreadable file without .bak gives empty data");
     }
 
     static function tagColors():Void {

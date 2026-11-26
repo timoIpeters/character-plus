@@ -31,8 +31,8 @@ Esc → Mod Settings → Character Plus.
 
 ## Requirements
 
-- [HLX Core](https://github.com/hlx-framework/hlx-core)
-- Better Mod Settings by xWink, for the settings page (optional)
+- HLX Core ([Nexus Mods](https://www.nexusmods.com/site/mods/2118) | [GitHub](https://github.com/hlx-framework/hlx-core))
+- [Better Mod Settings](https://www.nexusmods.com/farever/mods/10) by xWink, for the settings page
 
 ## Installation
 

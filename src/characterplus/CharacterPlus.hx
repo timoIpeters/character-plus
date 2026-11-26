@@ -389,9 +389,11 @@ class CharacterPlus {
             {mode: Level, label: "Level"},
             {mode: Tag, label: "Tag"},
         ];
-        var filters = data.tags().length == 0 ? [] : [choice("All", data.filterTag == null, () -> change(null, () -> data.filterTag = null))];
+        // Only tags of characters in the game's list: deleted characters and other accounts keep theirs in the file.
+        var tags = data.tags(allIds());
+        var filters = tags.length == 0 ? [] : [choice("All", data.filterTag == null, () -> change(null, () -> data.filterTag = null))];
 
-        for (tag in data.tags()) {
+        for (tag in tags) {
             var active = data.filterTag != null && data.filterTag.toLowerCase() == tag.toLowerCase();
             filters.push(choice(escape(tag), active, () -> change(null, () -> data.filterTag = tag)));
         }
@@ -508,6 +510,11 @@ class CharacterPlus {
     // `heroID`s of the list as shown.
     static function shownIds():Array<String> {
         return screen == null ? [] : [for (c in G.elements(G.field(screen, "characters"))) G.text(G.field(c, "heroID"))];
+    }
+
+    // `heroID`s of the game's full, unfiltered list.
+    static function allIds():Array<String> {
+        return [for (c in G.elements(allCharacters)) G.text(G.field(c, "heroID"))];
     }
 
     // Moving switches to the manual order, starting from the shown list.

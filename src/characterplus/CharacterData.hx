@@ -75,11 +75,11 @@ class CharacterData {
         });
     }
 
-    /// Distinct tags of all characters, case-insensitive, A-Z. A tag spelled differently on several
-    /// characters is shown as the oldest character (lowest `heroID`) spells it.
-    public function tags():Array<String> {
+    /// Distinct tags of the characters in `present` (`heroID`s), case-insensitive, A-Z. A tag spelled
+    /// differently on several characters is shown as the oldest character (lowest `heroID`) spells it.
+    public function tags(present:Array<String>):Array<String> {
         var seen = new Map<String, String>();
-        var ids = [for (id in characters.keys()) id];
+        var ids = [for (id in present) if (characters.exists(id)) id];
         ids.sort(compareId);
 
         for (id in ids) {
