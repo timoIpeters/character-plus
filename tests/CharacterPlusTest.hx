@@ -1,5 +1,6 @@
 import characterplus.CharacterData;
 import characterplus.CharacterFile;
+import characterplus.Settings;
 import characterplus.TagColors;
 import characterplus.Version;
 import sys.FileSystem;
@@ -7,6 +8,8 @@ import sys.io.File;
 
 class CharacterPlusTest {
     static inline var TMP = "build/test-tmp";
+    // `Account_MaxCharacters` the number keys were built for.
+    static inline var KNOWN_CHARACTER_LIMIT = 8;
 
     static var failures = 0;
 
@@ -19,6 +22,8 @@ class CharacterPlusTest {
         json();
         file();
         tagColors();
+        settings();
+        characterLimit();
 
         if (failures > 0) {
             Sys.println(failures + " check(s) failed");
@@ -151,6 +156,51 @@ class CharacterPlusTest {
 
     static function tagColors():Void {
         check(Lambda.exists(TagColors.PALETTE, c -> c.rgb == TagColors.DEFAULT), "default color is in the palette");
+    }
+
+    static function settings():Void {
+        var d = new Settings();
+        check(d.numberKeys && !d.numberKeysConnect, "number keys select, no login by default");
+        var s = Settings.parse('{"numberKeysConnect":true,"numberKeys":"yes"}');
+        check(s.numberKeysConnect && s.numberKeys, "valid key read, wrong type keeps default");
+        check(Settings.incomplete('{"numberKeys":false}'), "missing key detected");
+        check(!Settings.incomplete(d.toJson()), "written file is complete");
+        check(Settings.parse(s.toJson()).numberKeysConnect, "json round trip");
+        var formats:Dynamic = haxe.Json.parse(Settings.formatsJson());
+        var keys = [for (c in (formats.configs : Array<Dynamic>)) if (c.key != null) c.key];
+        check(keys.join(",") == "numberKeys,numberKeysConnect", "settings page lists both options");
+    }
+
+    // The game's character limit in the extracted game data (`update_data.py`). Number keys and slot numbers
+    // cover the limit up to 9; a change, and above all a limit over 9, needs a look at `NumberKeys`.
+    static function characterLimit():Void {
+        var path = "../game-files/data/data.cdb";
+
+        if (!FileSystem.exists(path)) {
+            Sys.println("SKIP character limit: " + path + " missing");
+
+            return;
+        }
+
+        var limit:Null<Int> = null;
+        var data:Dynamic = haxe.Json.parse(File.getContent(path));
+
+        for (sheet in (data.sheets : Array<Dynamic>)) {
+            if (sheet.name == "constant") {
+                for (line in (sheet.lines : Array<Dynamic>)) {
+                    if (line.id == "Account_MaxCharacters") {
+                        limit = line.v.int;
+                    }
+                }
+            }
+        }
+
+        check(limit == KNOWN_CHARACTER_LIMIT,
+            "game character limit is still "
+            + KNOWN_CHARACTER_LIMIT
+            + " (data.cdb: "
+            + limit
+            + "); check NumberKeys, more than 9 needs other keys");
     }
 
     static function entries():Array<ListEntry> {

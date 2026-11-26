@@ -42,14 +42,14 @@ class TagBadge {
         this.rgb = rgb;
         // Added first, so it is drawn behind the text.
         box = G.create("h2d.Graphics", [row]);
-        absolute(row, box);
+        G.absolute(row, box);
         var attributes:Dynamic = {};
         // `class` is a Haxe keyword, so the attribute is set by name.
         Reflect.setField(attributes, "class", "characterPlusTag");
         // A game `text` component gets the slot's CSS font. createNew takes the parent's `dom`.
         var created = G.staticCall("domkit.Properties", "createNew", ["text", G.field(row, "dom"), [tag], attributes]);
         label = G.field(created, "obj");
-        absolute(row, label);
+        G.absolute(row, label);
         applyColor();
         // Hidden until the layout has placed the class line.
         show(false);
@@ -121,17 +121,6 @@ class TagBadge {
 
         if (G.field(label, "visible") != true) {
             show(true);
-        }
-    }
-
-    // Takes `child` out of the flow layout.
-    static function absolute(flow:Dynamic, child:Dynamic):Void {
-        var props = G.call("h2d.Flow", "getProperties", flow, [child]);
-        G.call("h2d.FlowProperties", "set_isAbsolute", props, [true]);
-        var dom = G.field(child, "dom");
-
-        if (dom != null) {
-            G.call("domkit.Properties", "initStyle", dom, ["position", true]);
         }
     }
 }

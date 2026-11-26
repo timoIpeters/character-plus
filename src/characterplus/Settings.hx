@@ -1,0 +1,71 @@
+package characterplus;
+
+import haxe.Json;
+
+/// The mod's options, stored as JSON by Better Mod Settings. Keys missing from the file keep their default.
+class Settings {
+    static final KEYS = ["numberKeys", "numberKeysConnect"];
+
+    /// Number keys 1–8 select the character in that place of the list.
+    public var numberKeys = true;
+
+    /// A number key also logs in with the character.
+    public var numberKeysConnect = false;
+
+    public function new() {}
+
+    /// Settings from JSON text. Throws on invalid JSON.
+    public static function parse(json:String):Settings {
+        var s = new Settings();
+        var data:Dynamic = Json.parse(json);
+
+        for (key in KEYS) {
+            var value = Reflect.field(data, key);
+
+            if (Std.isOfType(value, Bool)) {
+                Reflect.setField(s, key, value);
+            }
+        }
+
+        return s;
+    }
+
+    public function toJson():String {
+        var data:Dynamic = {};
+
+        for (key in KEYS) {
+            Reflect.setField(data, key, Reflect.field(this, key));
+        }
+
+        return Json.stringify(data, null, "  ");
+    }
+
+    /// Whether `json` lacks a key. Better Mod Settings shows a missing key as off while the mod uses its
+    /// default, so such a file is written back complete.
+    public static function incomplete(json:String):Bool {
+        var data:Dynamic = Json.parse(json);
+
+        for (key in KEYS) {
+            if (!Reflect.hasField(data, key)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// The settings page for Better Mod Settings (`configFormats.json` in the mod folder).
+    public static function formatsJson():String {
+        var configs:Array<Dynamic> = [
+            {type: "title", label: "Number keys"},
+            checkbox("numberKeys", "Select with number keys", "Keys 1-8 select the character in that place of the list."),
+            checkbox("numberKeysConnect", "Log in right away", "A number key also logs in with the character. Off: it only selects it."),
+        ];
+
+        return Json.stringify({configs: configs, displayName: "Character Plus", schemaVersion: 1}, null, "  ");
+    }
+
+    static function checkbox(key:String, label:String, tip:String):Dynamic {
+        return {key: key, label: label, type: "checkbox", tooltip: {enabled: true, tooltipText: tip}};
+    }
+}
