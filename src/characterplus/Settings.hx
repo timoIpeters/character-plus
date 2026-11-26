@@ -4,13 +4,16 @@ import haxe.Json;
 
 /// The mod's options, stored as JSON by Better Mod Settings. Keys missing from the file keep their default.
 class Settings {
-    static final KEYS = ["numberKeys", "numberKeysConnect"];
+    static final KEYS = ["numberKeys", "numberKeysConnect", "resetSortAndFilter"];
 
     /// Number keys 1–8 select the character in that place of the list.
     public var numberKeys = true;
 
     /// A number key also logs in with the character.
     public var numberKeysConnect = false;
+
+    /// Each time the character selection opens, sorting goes back to the manual order and the tag filter is cleared.
+    public var resetSortAndFilter = true;
 
     public function new() {}
 
@@ -60,6 +63,9 @@ class Settings {
             {type: "title", label: "Number keys"},
             checkbox("numberKeys", "Select with number keys", "Keys 1-8 select the character in that place of the list."),
             checkbox("numberKeysConnect", "Log in right away", "A number key also logs in with the character. Off: it only selects it."),
+            {type: "title", label: "Character list"},
+            checkbox("resetSortAndFilter", "Reset sorting and filter",
+                "Each time the character selection opens (game start, character switch), the list goes back to your manual order without a tag filter. Off: sorting and filter stay as you left them."),
         ];
 
         return Json.stringify({configs: configs, displayName: "Character Plus", schemaVersion: 1}, null, "  ");
