@@ -153,8 +153,7 @@ class CharacterPlus {
             return;
         }
 
-        var shown = [for (c in G.elements(G.field(screen, "characters"))) G.text(G.field(c, "heroID"))];
-        var index = shown.indexOf(id);
+        var index = shownIds().indexOf(id);
 
         if (index >= 0 && index < NumberKeys.count()) {
             SlotNumber.attach(slot, index + 1);
@@ -189,11 +188,16 @@ class CharacterPlus {
         return info.tagColor == null ? TagColors.DEFAULT : info.tagColor;
     }
 
+    // Manual order, no tag filter.
+    static function resetSortAndFilter():Void {
+        data.sort = Manual;
+        data.filterTag = null;
+    }
+
     // A new character selection: game start, back from a character, or back from character creation.
     static function opened():Void {
         if (settings.resetSortAndFilter && (data.sort != Manual || data.filterTag != null)) {
-            data.sort = Manual;
-            data.filterTag = null;
+            resetSortAndFilter();
 
             try {
                 file.save(data);
@@ -318,12 +322,19 @@ class CharacterPlus {
             for (c in TagColors.PALETTE)
                 choice(c.name, c.rgb == current, () -> change(id, () -> data.setTag(id, info.tag, c.rgb)))
         ];
+        var shown = shownIds();
+        var place = shown.indexOf(id);
+        var places = [
+            for (i in 0...shown.length)
+                choice(Std.string(i + 1), i == place, () -> move(id, i - place))
+        ];
         displayMenu(slot, [
             {label: "Alias…", onClick: () -> editAlias(slot, id, name)},
             {label: "Tag…", onClick: () -> editTag(slot, id, name)},
             subMenu("Tag color", colors),
             {label: "Move up", onClick: () -> move(id, -1)},
             {label: "Move down", onClick: () -> move(id, 1)},
+            subMenu("Move to", places),
         ]);
     }
 
@@ -344,9 +355,11 @@ class CharacterPlus {
             filters.push(choice(escape(tag), active, () -> change(null, () -> data.filterTag = tag)));
         }
 
+        var isDefault = data.sort == Manual && data.filterTag == null;
         displayMenu(button, [
             subMenu("Sort by", [for (s in sorts) choice(s.label, data.sort == s.mode, () -> change(null, () -> data.sort = s.mode))]),
             subMenu("Filter by tag", filters),
+            {label: "Reset", enabled: !isDefault, onClick: () -> change(null, resetSortAndFilter)},
         ]);
     }
 
@@ -439,12 +452,17 @@ class CharacterPlus {
         return StringTools.replace(s, "$", "&#36;");
     }
 
+    // `heroID`s of the list as shown.
+    static function shownIds():Array<String> {
+        return screen == null ? [] : [for (c in G.elements(G.field(screen, "characters"))) G.text(G.field(c, "heroID"))];
+    }
+
     // Moving switches to the manual order, starting from the shown list.
     static function move(id:String, delta:Int):Void {
         change(null, () -> {
-            var shown = [for (c in G.elements(G.field(screen, "characters")))
+            var shown = [for (s in shownIds())
                 ({
-                    id:G.text(G.field(c, "heroID")), name:"", kind:"", level:0
+                    id:s, name:"", kind:"", level:0
                 } : ListEntry)];
             data.sort = Manual;
             data.move(shown, id, delta);
