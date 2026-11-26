@@ -1,6 +1,8 @@
 package characterplus;
 
 import haxe.ds.ObjectMap;
+import sys.FileSystem;
+import sys.io.File;
 import hlx.runtime.HlxPrefixControl;
 import characterplus.CharacterData;
 import characterplus.Game as G;
@@ -18,12 +20,20 @@ private typedef SlotView = {
 
 @:build(hlx.runtime.Mod.build())
 class CharacterPlus {
+    static inline var MOD_NAME = "character-plus";
     static inline var DATA_FILE = "hlx/config/character-plus/characters.json";
+    // HLX ModConfig location, read and written by Better Mod Settings.
+    static inline var SETTINGS_FILE = "hlx/config/character-plus/config.json";
+    // The settings page Better Mod Settings shows for this mod.
+    static inline var FORMATS_FILE = "hlx/mods/character-plus/configFormats.json";
+    // Published by Better Mod Settings after it saved a mod's config.json.
+    static inline var CONFIG_CHANGED = "better-mod-settings/config-changed/";
     static inline var ALIAS_MAX = 16;
     static inline var TAG_MAX = 6;
     // Text color of `context-menu.game-context-menu text` in the game's CSS.
     static inline var MENU_TEXT = 0x4A413C;
 
+    static var settings:Settings;
     static var file:CharacterFile;
     static var data:CharacterData;
     // The open character selection and the game's full, unsorted list.
@@ -40,6 +50,52 @@ class CharacterPlus {
         log("version " + Version.VERSION);
         file = new CharacterFile(DATA_FILE);
         data = file.load(e -> log("can't read " + e + ". The file is kept unchanged, changes are not saved."));
+        settings = loadSettings();
+        writeFormats();
+        hlx.runtime.Bus.subscribe(CONFIG_CHANGED + MOD_NAME, _ -> {
+            settings = loadSettings();
+            refreshList();
+        });
+    }
+
+    static function loadSettings():Settings {
+        try {
+            if (FileSystem.exists(SETTINGS_FILE)) {
+                var json = File.getContent(SETTINGS_FILE);
+                var loaded = Settings.parse(json);
+
+                // Options added by a newer version get their default written into the file.
+                if (Settings.incomplete(json)) {
+                    File.saveContent(SETTINGS_FILE, loaded.toJson());
+                }
+
+                return loaded;
+            }
+
+            // Written once, so Better Mod Settings shows the defaults as they are.
+            var initial = new Settings();
+            FileSystem.createDirectory(haxe.io.Path.directory(SETTINGS_FILE));
+            File.saveContent(SETTINGS_FILE, initial.toJson());
+
+            return initial;
+        } catch (e:Dynamic) {
+            log("reading " + SETTINGS_FILE + ", using the defaults: " + Std.string(e));
+
+            return new Settings();
+        }
+    }
+
+    // Writes the settings page into the mod folder when it differs, so `push-mod` only needs the `.hl`.
+    static function writeFormats():Void {
+        try {
+            var json = Settings.formatsJson();
+
+            if (!FileSystem.exists(FORMATS_FILE) || File.getContent(FORMATS_FILE) != json) {
+                File.saveContent(FORMATS_FILE, json);
+            }
+        } catch (e:Dynamic) {
+            log("writing " + FORMATS_FILE + ": " + Std.string(e));
+        }
     }
 
     @:hlx.prefix(ui.win.CharacterSelectScreen.setCharacterList)
@@ -73,8 +129,23 @@ class CharacterPlus {
             var view:SlotView = {slot: slot, name: name, label: findText(slot, name), badge: null};
             views.set(id, view);
             render(id);
+            showNumber(slot, id);
         } catch (e:Dynamic) {
             log("character slot: " + Std.string(e));
+        }
+    }
+
+    // The slot's number key in its corner, while number keys are on and the place has a key.
+    static function showNumber(slot:Dynamic, id:String):Void {
+        if (!settings.numberKeys || screen == null) {
+            return;
+        }
+
+        var shown = [for (c in G.elements(G.field(screen, "characters"))) G.text(G.field(c, "heroID"))];
+        var index = shown.indexOf(id);
+
+        if (index >= 0 && index < NumberKeys.count()) {
+            SlotNumber.attach(slot, index + 1);
         }
     }
 
@@ -104,6 +175,17 @@ class CharacterPlus {
 
     static function tagColor(info:CharacterInfo):Int {
         return info.tagColor == null ? TagColors.DEFAULT : info.tagColor;
+    }
+
+    // Rebuilds the open list, e.g. for the number indicators after a settings change.
+    static function refreshList():Void {
+        try {
+            if (screen != null && allCharacters != null) {
+                show();
+            }
+        } catch (e:Dynamic) {
+            log("refresh failed: " + Std.string(e));
+        }
     }
 
     // Arranges the game's full list and hands it to the game.
@@ -164,6 +246,12 @@ class CharacterPlus {
             SortButton.attach(instance, button -> openSortMenu(button));
         } catch (e:Dynamic) {
             log("sort button: " + Std.string(e));
+        }
+
+        try {
+            NumberKeys.attach(instance, () -> settings);
+        } catch (e:Dynamic) {
+            log("number keys: " + Std.string(e));
         }
     }
 

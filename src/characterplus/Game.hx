@@ -92,6 +92,24 @@ class Game {
         return HlxRuntime.callResolved(m, args);
     }
 
+    /// Value of the static field `name` of game type `type`, or null when it doesn't exist.
+    public static function staticField(type:String, name:String):Dynamic {
+        var t = HlxRuntime.resolveType(type);
+
+        return t == null ? null : HlxRuntime.resolveStaticField(t, name);
+    }
+
+    /// Takes `child` out of the layout of `flow` and the game's CSS positioning, to place it by hand.
+    public static function absolute(flow:Dynamic, child:Dynamic):Void {
+        var props = call("h2d.Flow", "getProperties", flow, [child]);
+        call("h2d.FlowProperties", "set_isAbsolute", props, [true]);
+        var dom = field(child, "dom");
+
+        if (dom != null) {
+            call("domkit.Properties", "initStyle", dom, ["position", true]);
+        }
+    }
+
     /// A parameterless game enum value. The game compares these by identity, so it must be the game's own.
     public static function enumValue(type:String, name:String):Dynamic {
         var t = HlxRuntime.resolveType(type);
