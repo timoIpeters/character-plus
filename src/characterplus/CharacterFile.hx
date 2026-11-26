@@ -16,8 +16,8 @@ class CharacterFile {
         this.path = path;
     }
 
-    /// The stored data, from `<path>.bak` when the file is missing, empty when neither exists.
-    /// `onError` gets the reason a file can't be read.
+    /// The stored data, from `<path>.bak` when the file is missing or can't be read, empty when neither
+    /// can be read. `onError` gets the reason a file can't be read; the data is then read-only.
     public function load(onError:String->Void):CharacterData {
         var source = FileSystem.exists(path) ? path : path + ".bak";
 
@@ -30,9 +30,18 @@ class CharacterFile {
         } catch (e:Dynamic) {
             writable = false;
             onError(source + ": " + Std.string(e));
-
-            return new CharacterData();
         }
+
+        // A damaged file is shown from its `.bak`; saving stays off, so the damaged file can still be repaired.
+        if (source == path && FileSystem.exists(path + ".bak")) {
+            try {
+                return CharacterData.fromJson(File.getContent(path + ".bak"));
+            } catch (e:Dynamic) {
+                onError(path + ".bak: " + Std.string(e));
+            }
+        }
+
+        return new CharacterData();
     }
 
     public function save(data:CharacterData):Void {
