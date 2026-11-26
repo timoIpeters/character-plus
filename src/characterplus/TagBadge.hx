@@ -1,31 +1,29 @@
 package characterplus;
 
+import characterplus.BadgeTheme;
 import characterplus.Game as G;
 
-/// A tag on a character slot: colored text in a dark rounded box, right of the class and level line.
+/// A tag on a character slot, right of the class and level line, drawn in a `BadgeTheme`.
 class TagBadge {
     static inline var GAP = 10;
     static inline var PAD_X = 6;
-    static inline var PAD_Y = 0;
     // Cut from the line height, so the box stays clear of the name line.
     static inline var TRIM_TOP = 3;
     static inline var TRIM_BOTTOM = 2;
     // The slot font is 16 in the game's CSS (`character-slot text`); the tag shows it at 15.
     static inline var TEXT_SCALE = 15 / 16;
-    static inline var RADIUS = 4;
-    static inline var FILL = 0x1E1A18;
-    static inline var FILL_ALPHA = 0.8;
 
     var subname:Dynamic;
     var box:Dynamic;
     var label:Dynamic;
     var rgb:Int;
+    var theme:BadgeTheme;
     var drawnW = -1.0;
     var drawnH = -1.0;
     var removed = false;
 
     /// Adds the badge next to the line below `nameLabel`. `tag` must be escaped. Null without such a line.
-    public static function attach(slot:Dynamic, nameLabel:Dynamic, tag:String, rgb:Int):Null<TagBadge> {
+    public static function attach(slot:Dynamic, nameLabel:Dynamic, tag:String, rgb:Int, theme:BadgeTheme):Null<TagBadge> {
         var row = G.field(nameLabel, "parent");
         var lines = G.elements(G.field(row, "children"));
         var index = lines.indexOf(nameLabel);
@@ -34,21 +32,18 @@ class TagBadge {
             return null;
         }
 
-        return new TagBadge(slot, row, lines[index + 1], tag, rgb);
+        return new TagBadge(slot, row, lines[index + 1], tag, rgb, theme);
     }
 
-    function new(slot:Dynamic, row:Dynamic, subname:Dynamic, tag:String, rgb:Int) {
+    function new(slot:Dynamic, row:Dynamic, subname:Dynamic, tag:String, rgb:Int, theme:BadgeTheme) {
         this.subname = subname;
         this.rgb = rgb;
+        this.theme = theme;
         // Added first, so it is drawn behind the text.
         box = G.create("h2d.Graphics", [row]);
         G.absolute(row, box);
-        var attributes:Dynamic = {};
-        // `class` is a Haxe keyword, so the attribute is set by name.
-        Reflect.setField(attributes, "class", "characterPlusTag");
-        // A game `text` component gets the slot's CSS font. createNew takes the parent's `dom`.
-        var created = G.staticCall("domkit.Properties", "createNew", ["text", G.field(row, "dom"), [tag], attributes]);
-        label = G.field(created, "obj");
+        // A game `text` component gets the slot's CSS font.
+        label = G.component("text", row, [tag], "characterPlusTag");
         G.absolute(row, label);
         applyColor();
         // Hidden until the layout has placed the class line.
@@ -57,9 +52,10 @@ class TagBadge {
     }
 
     /// Changes text and color in place. `tag` is already escaped.
-    public function set(tag:String, rgb:Int):Void {
+    public function set(tag:String, rgb:Int, theme:BadgeTheme):Void {
         G.call(G.typeName(label), "set_text", label, [tag]);
         this.rgb = rgb;
+        this.theme = theme;
         applyColor();
         drawnW = -1;
     }
@@ -71,9 +67,32 @@ class TagBadge {
     }
 
     function applyColor():Void {
+        var color = theme.text == null ? rgb : theme.text;
         // Inline style, so the game's CSS keeps the color.
-        G.call("domkit.Properties", "initStyle", G.field(label, "dom"), ["color", rgb]);
-        G.call("h2d.Text", "set_textColor", label, [rgb]);
+        G.call("domkit.Properties", "initStyle", G.field(label, "dom"), ["color", color]);
+        G.call("h2d.Text", "set_textColor", label, [color]);
+    }
+
+    function draw(width:Float, height:Float):Void {
+        var radius = theme.radius < 0 ? height / 2 : theme.radius;
+        G.call("h2d.Graphics", "clear", box);
+
+        if (theme.line > 0) {
+            G.call("h2d.Graphics", "lineStyle", box, [theme.line, rgb, 0.9]);
+        } else {
+            // All three arguments: the reflection call passes no defaults for optional ones.
+            G.call("h2d.Graphics", "lineStyle", box, [0, 0, 0.0]);
+        }
+
+        G.call("h2d.Graphics", "beginFill", box, [theme.fill == null ? rgb : theme.fill, theme.fillAlpha]);
+        G.call("h2d.Graphics", "drawRoundedRect", box, [0, 0, width, height, radius, 8]);
+        G.call("h2d.Graphics", "endFill", box);
+
+        if (theme.stripe > 0) {
+            G.call("h2d.Graphics", "beginFill", box, [rgb, 1.0]);
+            G.call("h2d.Graphics", "drawRect", box, [0, 0, theme.stripe, height]);
+            G.call("h2d.Graphics", "endFill", box);
+        }
     }
 
     function show(visible:Bool):Void {
@@ -97,12 +116,17 @@ class TagBadge {
         var sx = lineScale * TEXT_SCALE;
         var w = G.call("h2d.Text", "get_textWidth", label) * sx;
         var h = G.call("h2d.Text", "get_textHeight", label) * sx;
-        var x:Float = G.field(subname, "x") + G.call("h2d.Text", "get_textWidth", subname) * lineScale + GAP + PAD_X;
+        var x:Float = G.field(subname, "x") + G.call("h2d.Text", "get_textWidth", subname) * lineScale + GAP + PAD_X + theme.stripe;
+        // The smaller text moves down so both texts share a baseline.
+        var baseLine:Float = G.field(G.field(label, "font"), "baseLine");
 
-        // Same y and font as the class line: shared baseline.
+        if (baseLine > 0) {
+            y += baseLine * lineScale * (1 - TEXT_SCALE);
+        }
+
         if (G.field(label, "x") != x || G.field(label, "y") != y) {
             G.call("h2d.Object", "setPosition", label, [x, y]);
-            G.call("h2d.Object", "setPosition", box, [x - PAD_X, y + TRIM_TOP - PAD_Y]);
+            G.call("h2d.Object", "setPosition", box, [x - PAD_X - theme.stripe, y + TRIM_TOP]);
         }
 
         if (G.field(label, "scaleX") != sx) {
@@ -112,11 +136,12 @@ class TagBadge {
         if (w != drawnW || h != drawnH) {
             drawnW = w;
             drawnH = h;
-            G.call("h2d.Graphics", "clear", box);
-            G.call("h2d.Graphics", "lineStyle", box, [1, rgb, 0.9]);
-            G.call("h2d.Graphics", "beginFill", box, [FILL, FILL_ALPHA]);
-            G.call("h2d.Graphics", "drawRoundedRect", box, [0, 0, w + 2 * PAD_X, h - TRIM_TOP - TRIM_BOTTOM + 2 * PAD_Y, RADIUS, 8]);
-            G.call("h2d.Graphics", "endFill", box);
+
+            try {
+                draw(w + 2 * PAD_X + theme.stripe, h - TRIM_TOP - TRIM_BOTTOM);
+            } catch (e:Dynamic) {
+                Log.once("error-" + theme.name, "tag badge " + theme.name + " draw failed: " + Std.string(e));
+            }
         }
 
         if (G.field(label, "visible") != true) {

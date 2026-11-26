@@ -13,17 +13,16 @@ class NumberKeys {
     static inline var ROW_1 = 49;
     static inline var PAD_1 = 97;
 
-    static var limit = -1;
+    // Seconds since the screen's last update in which a key still counts. A closed screen doesn't update.
+    static inline var OPEN_WINDOW = 0.5;
 
+    // Cached result of `count`, -1 until read.
+    static var limit = -1;
     static var boundScreen:Dynamic;
     static var listening = false;
-    // Place (0-7) of a number key pressed since the last update, or -1.
+    // Place (0-based) of a number key pressed since the last update, or -1.
     static var pending = -1;
-    // Time of the screen's last update. Keys count only while it updates, i.e. while it is open.
     static var lastUpdate = 0.0;
-    static inline var OPEN_WINDOW = 0.5;
-    // Diagnostics for the first in-game tests: each kind is logged once per session.
-    static var logged:Map<String, Bool> = [];
 
     /// Watches the keys while `screen` is open. Call it after every init of the screen: each list
     /// rebuild removes the screen's bound updates (`UIElement.rebuild` → `clearBinds`).
@@ -40,7 +39,7 @@ class NumberKeys {
                 try {
                     check(screen, settings());
                 } catch (e:Dynamic) {
-                    once("error", "number keys: " + Std.string(e));
+                    Log.once("numberKeys", "number keys: " + Std.string(e));
                 }
             }
         ]);
@@ -61,27 +60,20 @@ class NumberKeys {
                 try {
                     onEvent(e);
                 } catch (error:Dynamic) {
-                    once("eventError", "number keys: " + Std.string(error));
+                    Log.once("numberKeyEvents", "number keys: " + Std.string(error));
                 }
             }
         ]);
-        once("listening", "number keys: listening");
     }
 
     static function onEvent(e:Dynamic):Void {
         var kind = G.text(G.field(e, "kind"));
-
-        if (kind.indexOf("Key") >= 0) {
-            once("event", "number keys: first key event " + kind + ", code " + G.text(G.field(e, "keyCode")));
-        }
 
         if (kind != "EKeyDown") {
             return;
         }
 
         if (haxe.Timer.stamp() - lastUpdate > OPEN_WINDOW) {
-            once("closed", "number keys: key ignored, the character selection isn't open");
-
             return;
         }
 
@@ -98,20 +90,11 @@ class NumberKeys {
     }
 
     static function check(screen:Dynamic, settings:Settings):Void {
-        once("running", "number keys: watching");
         lastUpdate = haxe.Timer.stamp();
         var index = pending;
         pending = -1;
 
-        if (index < 0 || !settings.numberKeys) {
-            return;
-        }
-
-        once("pressed", "number keys: key " + (index + 1) + " pressed");
-
-        if (blocked(screen)) {
-            once("blocked", "number keys: ignored, a text input or menu is open");
-
+        if (index < 0 || !settings.numberKeys || blocked(screen)) {
             return;
         }
 
@@ -145,12 +128,5 @@ class NumberKeys {
         var ui = G.call("ui.BaseElement", "get_baseUI", screen);
 
         return G.call("ui.BaseUI", "getFocusedTextInput", ui) != null || G.call("ui.BaseUI", "hasContextMenu", ui) == true;
-    }
-
-    static function once(kind:String, message:String):Void {
-        if (!logged.exists(kind)) {
-            logged.set(kind, true);
-            trace("[CharacterPlus] " + message);
-        }
     }
 }

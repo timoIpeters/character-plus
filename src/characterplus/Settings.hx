@@ -1,12 +1,13 @@
 package characterplus;
 
 import haxe.Json;
+import characterplus.BadgeTheme;
 
 /// The mod's options, stored as JSON by Better Mod Settings. Keys missing from the file keep their default.
 class Settings {
-    static final KEYS = ["numberKeys", "numberKeysConnect", "resetSortAndFilter"];
+    static final KEYS = ["numberKeys", "numberKeysConnect", "resetSortAndFilter", "badgeTheme"];
 
-    /// Number keys 1–8 select the character in that place of the list.
+    /// Number keys select the character in that place of the list.
     public var numberKeys = true;
 
     /// A number key also logs in with the character.
@@ -14,6 +15,9 @@ class Settings {
 
     /// Each time the character selection opens, sorting goes back to the manual order and the tag filter is cleared.
     public var resetSortAndFilter = true;
+
+    /// Name of the `BadgeThemes` entry the tags are drawn in.
+    public var badgeTheme = BadgeThemes.ALL[0].name;
 
     public function new() {}
 
@@ -25,9 +29,13 @@ class Settings {
         for (key in KEYS) {
             var value = Reflect.field(data, key);
 
-            if (Std.isOfType(value, Bool)) {
+            if (Std.isOfType(value, Bool) && Std.isOfType(Reflect.field(s, key), Bool)) {
                 Reflect.setField(s, key, value);
             }
+        }
+
+        if (BadgeThemes.names().indexOf(data.badgeTheme) >= 0) {
+            s.badgeTheme = data.badgeTheme;
         }
 
         return s;
@@ -66,6 +74,14 @@ class Settings {
             {type: "title", label: "Character list"},
             checkbox("resetSortAndFilter", "Reset sorting and filter",
                 "Each time the character selection opens (game start, character switch), the list goes back to your manual order without a tag filter. Off: sorting and filter stay as you left them."),
+            {type: "title", label: "Tags"},
+            {
+                key: "badgeTheme",
+                label: "Badge theme",
+                type: "dropdown",
+                options: BadgeThemes.names(),
+                tooltip: {enabled: true, tooltipText: "How tags look: Game (the game's menu colors with a color stripe), Outline (dark box, colored outline), Soft (a light pill in the tag color)."},
+            },
         ];
 
         return Json.stringify({configs: configs, displayName: "Character Plus", schemaVersion: 1}, null, "  ");
