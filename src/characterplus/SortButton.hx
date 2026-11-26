@@ -11,11 +11,14 @@ class SortButton {
     // edge (`window-header { margin: -6; }`) and its background has a border.
     static inline var MARGIN_RIGHT = 20;
     // Space to More Settings' lock button when it is there.
-    static inline var GAP = 8;
+    static inline var GAP = 18;
     // `id` of More Settings' character lock button (xWink, `CharacterLocks.hx`).
     static inline var LOCK_ID = "moreSettingsCharacterLocks";
     // Where More Settings places its lock button, from the header's right edge.
     static inline var LOCK_FROM_RIGHT = 44;
+    // domkit keeps `Properties.id` as an interned `Identifier` (Int), not as the id string.
+    // -1: the game has no `Identifier` type, so no child matches.
+    static var lockIdentifier:Null<Int>;
 
     /// Adds the button to the header of `screen`; `onClick` gets the button.
     public static function attach(screen:Dynamic, onClick:Dynamic->Void):Void {
@@ -71,8 +74,16 @@ class SortButton {
     }
 
     static function findLock(header:Dynamic):Dynamic {
+        if (lockIdentifier == null) {
+            try {
+                lockIdentifier = G.integer(G.staticCall("domkit._Identifier.Identifier_Impl_", "_hx_new", [LOCK_ID]), -1);
+            } catch (_:Dynamic) {
+                lockIdentifier = -1;
+            }
+        }
+
         for (child in G.elements(G.field(header, "children"))) {
-            if (G.text(G.field(G.field(child, "dom"), "id")) == LOCK_ID) {
+            if (G.integer(G.field(G.field(child, "dom"), "id"), -2) == lockIdentifier) {
                 return child;
             }
         }
