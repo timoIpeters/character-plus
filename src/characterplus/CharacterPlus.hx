@@ -105,6 +105,10 @@ class CharacterPlus {
         }
 
         try {
+            if (instance != screen) {
+                opened();
+            }
+
             screen = instance;
             allCharacters = characters;
             show();
@@ -175,6 +179,20 @@ class CharacterPlus {
 
     static function tagColor(info:CharacterInfo):Int {
         return info.tagColor == null ? TagColors.DEFAULT : info.tagColor;
+    }
+
+    // A new character selection: game start, back from a character, or back from character creation.
+    static function opened():Void {
+        if (settings.resetSortAndFilter && (data.sort != Manual || data.filterTag != null)) {
+            data.sort = Manual;
+            data.filterTag = null;
+
+            try {
+                file.save(data);
+            } catch (e:Dynamic) {
+                log("not saved: " + Std.string(e));
+            }
+        }
     }
 
     // Rebuilds the open list, e.g. for the number indicators after a settings change.

@@ -160,7 +160,7 @@ class CharacterPlusTest {
 
     static function settings():Void {
         var d = new Settings();
-        check(d.numberKeys && !d.numberKeysConnect, "number keys select, no login by default");
+        check(d.numberKeys && !d.numberKeysConnect && d.resetSortAndFilter, "defaults: number keys select, no login, sorting reset");
         var s = Settings.parse('{"numberKeysConnect":true,"numberKeys":"yes"}');
         check(s.numberKeysConnect && s.numberKeys, "valid key read, wrong type keeps default");
         check(Settings.incomplete('{"numberKeys":false}'), "missing key detected");
@@ -168,7 +168,7 @@ class CharacterPlusTest {
         check(Settings.parse(s.toJson()).numberKeysConnect, "json round trip");
         var formats:Dynamic = haxe.Json.parse(Settings.formatsJson());
         var keys = [for (c in (formats.configs : Array<Dynamic>)) if (c.key != null) c.key];
-        check(keys.join(",") == "numberKeys,numberKeysConnect", "settings page lists both options");
+        check(keys.join(",") == "numberKeys,numberKeysConnect,resetSortAndFilter", "settings page lists all options");
     }
 
     // The game's character limit in the extracted game data (`update_data.py`). Number keys and slot numbers
