@@ -48,7 +48,15 @@ class TagBadge {
         applyColor();
         // Hidden until the layout has placed the class line.
         show(false);
-        G.call("ui.UIElement", "bindUpdate", slot, [(_:Float) -> place()]);
+        // `waitUntil`, not `bindUpdate`: a tag set later is added to a slot that already updated, and
+        // `bindUpdate` throws then. It runs every frame until the badge is removed.
+        G.call("ui.UIElement", "waitUntil", slot, [
+            (_:Float) -> {
+                place();
+
+                return removed;
+            }
+        ]);
     }
 
     /// Changes text and color in place. `tag` is already escaped.
