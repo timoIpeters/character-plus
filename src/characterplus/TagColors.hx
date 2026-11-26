@@ -6,7 +6,7 @@ typedef TagColor = {
     rgb:Int,
 }
 
-/// Tag colors for the right-click menu, light enough for the dark badge.
+/// Tag colors for the right-click menu.
 class TagColors {
     public static final PALETTE:Array<TagColor> = [
         {name: "Red", rgb: 0xE5604D},

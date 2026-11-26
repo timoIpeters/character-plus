@@ -14,6 +14,7 @@ class SortButton {
     static inline var GAP = 8;
     // `id` of More Settings' character lock button (xWink, `CharacterLocks.hx`).
     static inline var LOCK_ID = "moreSettingsCharacterLocks";
+    // Where More Settings places its lock button, from the header's right edge.
     static inline var LOCK_FROM_RIGHT = 44;
 
     /// Adds the button to the header of `screen`; `onClick` gets the button.
@@ -24,17 +25,14 @@ class SortButton {
             return;
         }
 
-        var attributes:Dynamic = {id: "characterPlusSort"};
-        var button = G.field(G.staticCall("domkit.Properties", "createNew", ["button-icon", G.field(header, "dom"), ["Sort"], attributes]), "obj");
-        var props = G.call("h2d.Flow", "getProperties", header, [button]);
-        G.call("h2d.FlowProperties", "set_isAbsolute", props, [true]);
+        var button = G.component("button-icon", header, ["Sort"], null, "characterPlusSort");
+        G.absolute(header, button);
         var dom = G.field(button, "dom");
 
         for (property in ["width", "min-width", "max-width", "height", "min-height", "max-height"]) {
             G.call("domkit.Properties", "initStyle", dom, [property, SIZE]);
         }
 
-        G.call("domkit.Properties", "initStyle", dom, ["position", true]);
         var icon = G.field(button, "iconBmp");
 
         if (icon != null) {
@@ -61,7 +59,7 @@ class SortButton {
 
         if (lock != null) {
             var lockX:Float = G.field(lock, "x");
-            // More Settings places its button every frame at width - 44; 0 means not placed yet.
+            // 0: More Settings hasn't placed its button yet.
             x = (lockX > 0 ? lockX : w - LOCK_FROM_RIGHT) - GAP - SIZE;
         }
 

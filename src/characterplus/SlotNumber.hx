@@ -11,12 +11,8 @@ class SlotNumber {
 
     /// Adds `number` to `slot` and keeps it in the corner every frame.
     public static function attach(slot:Dynamic, number:Int):Void {
-        var attributes:Dynamic = {};
-        // `class` is a Haxe keyword, so the attribute is set by name.
-        Reflect.setField(attributes, "class", "characterPlusNumber");
-        // A game `text` component gets the slot's CSS font. createNew takes the parent's `dom`.
-        var created = G.staticCall("domkit.Properties", "createNew", ["text", G.field(slot, "dom"), [Std.string(number)], attributes]);
-        var label = G.field(created, "obj");
+        // A game `text` component gets the slot's CSS font.
+        var label = G.component("text", slot, [Std.string(number)], "characterPlusNumber");
         G.absolute(slot, label);
         G.call("ui.UIElement", "bindUpdate", slot, [(_:Float) -> place(slot, label)]);
         // A plain field: h2d.Object has no alpha setter.

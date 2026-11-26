@@ -1,4 +1,5 @@
 import characterplus.CharacterData;
+import characterplus.BadgeTheme;
 import characterplus.CharacterFile;
 import characterplus.Settings;
 import characterplus.TagColors;
@@ -168,7 +169,12 @@ class CharacterPlusTest {
         check(Settings.parse(s.toJson()).numberKeysConnect, "json round trip");
         var formats:Dynamic = haxe.Json.parse(Settings.formatsJson());
         var keys = [for (c in (formats.configs : Array<Dynamic>)) if (c.key != null) c.key];
-        check(keys.join(",") == "numberKeys,numberKeysConnect,resetSortAndFilter", "settings page lists all options");
+        check(keys.join(",") == "numberKeys,numberKeysConnect,resetSortAndFilter,badgeTheme", "settings page lists all options");
+        check(d.badgeTheme == "Game", "default badge theme");
+        check(Settings.parse('{"badgeTheme":"Soft"}').badgeTheme == "Soft", "known badge theme read");
+        check(Settings.parse('{"badgeTheme":"Neon"}').badgeTheme == "Game", "unknown badge theme keeps the default");
+        check(Settings.parse('{"badgeTheme":true}').badgeTheme == "Game", "badge theme of wrong type keeps the default");
+        check(BadgeThemes.get("Soft").name == "Soft" && BadgeThemes.get("x").name == "Game", "theme lookup with fallback");
     }
 
     // The game's character limit in the extracted game data (`update_data.py`). Number keys and slot numbers

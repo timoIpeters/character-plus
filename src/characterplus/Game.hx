@@ -99,6 +99,24 @@ class Game {
         return t == null ? null : HlxRuntime.resolveStaticField(t, name);
     }
 
+    /// Creates the game UI component `name` (e.g. `text`, `button-icon`) as a child of `parent` and returns it.
+    /// It gets the game's CSS like the game's own components. `className` sets its CSS class, `id` its id.
+    public static function component(name:String, parent:Dynamic, args:Array<Dynamic>, ?className:String, ?id:String):Dynamic {
+        var attributes:Dynamic = {};
+
+        // `class` is a Haxe keyword, so the attributes are set by name.
+        if (className != null) {
+            Reflect.setField(attributes, "class", className);
+        }
+
+        if (id != null) {
+            Reflect.setField(attributes, "id", id);
+        }
+
+        // createNew takes the parent's `dom`, not the h2d object.
+        return field(staticCall("domkit.Properties", "createNew", [name, field(parent, "dom"), args, attributes]), "obj");
+    }
+
     /// Takes `child` out of the layout of `flow` and the game's CSS positioning, to place it by hand.
     public static function absolute(flow:Dynamic, child:Dynamic):Void {
         var props = call("h2d.Flow", "getProperties", flow, [child]);

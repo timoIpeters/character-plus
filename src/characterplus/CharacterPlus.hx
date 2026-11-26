@@ -4,6 +4,7 @@ import haxe.ds.ObjectMap;
 import sys.FileSystem;
 import sys.io.File;
 import hlx.runtime.HlxPrefixControl;
+import characterplus.BadgeTheme;
 import characterplus.CharacterData;
 import characterplus.Game as G;
 
@@ -15,8 +16,9 @@ private typedef SlotView = {
     badge:Null<TagBadge>,
 }
 
-/// Character selection improvements: an alias after each character's name, a colored tag and a sortable list.
-/// Right-click a character for its menu. Data: `hlx/config/character-plus/characters.json`.
+/// Character selection improvements: aliases, colored tags, a sortable and filterable list, and number keys.
+/// Right-click a character for its menu; the header's button sorts and filters. Data:
+/// `hlx/config/character-plus/characters.json`, settings: Esc → Mod Settings (Better Mod Settings).
 
 @:build(hlx.runtime.Mod.build())
 class CharacterPlus {
@@ -171,9 +173,9 @@ class CharacterPlus {
                 view.badge = null;
             }
         } else if (view.badge == null) {
-            view.badge = TagBadge.attach(view.slot, view.label, escape(info.tag), tagColor(info));
+            view.badge = TagBadge.attach(view.slot, view.label, escape(info.tag), tagColor(info), BadgeThemes.get(settings.badgeTheme));
         } else {
-            view.badge.set(escape(info.tag), tagColor(info));
+            view.badge.set(escape(info.tag), tagColor(info), BadgeThemes.get(settings.badgeTheme));
         }
     }
 
@@ -195,7 +197,7 @@ class CharacterPlus {
         }
     }
 
-    // Rebuilds the open list, e.g. for the number indicators after a settings change.
+    // Rebuilds the open list.
     static function refreshList():Void {
         try {
             if (screen != null && allCharacters != null) {
@@ -373,9 +375,8 @@ class CharacterPlus {
 
     static function editTag(slot:Dynamic, id:String, name:String):Void {
         var info = data.get(id);
-        var color = info.tagColor == null ? TagColors.DEFAULT : info.tagColor;
         editText(slot, "Tag for " + name, "A short label like TANK or HEAL. Leave empty to remove.", info.tag, TAG_MAX, id,
-            value -> data.setTag(id, value, color));
+            value -> data.setTag(id, value, tagColor(info)));
     }
 
     // Opens the game's text dialog and stores the confirmed text with `save`.
@@ -415,7 +416,8 @@ class CharacterPlus {
         });
     }
 
-    // Saves a change and redraws the slot of `id`, or the whole list for moves and tag sort or filter.
+    // Saves a change and redraws the slot of `id`. The whole list is rebuilt when `id` is null (moves) or
+    // the order or filter depends on alias or tag.
     static function change(id:Null<String>, apply:Void->Void):Void {
         try {
             apply();
@@ -424,12 +426,13 @@ class CharacterPlus {
             log("not saved: " + Std.string(e));
         }
 
+        if (id == null || data.sort == Tag || data.sort == Alias || data.filterTag != null) {
+            refreshList();
+            return;
+        }
+
         try {
-            if (id != null && data.sort != Tag && data.filterTag == null) {
-                render(id);
-            } else if (screen != null && allCharacters != null) {
-                show();
-            }
+            render(id);
         } catch (e:Dynamic) {
             log("refresh failed: " + Std.string(e));
         }
@@ -455,6 +458,6 @@ class CharacterPlus {
     }
 
     static function log(message:String):Void {
-        trace("[CharacterPlus] " + message);
+        Log.info(message);
     }
 }
