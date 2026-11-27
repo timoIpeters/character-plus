@@ -1,6 +1,6 @@
 import characterplus.CharacterData;
 import characterplus.BadgeTheme;
-import characterplus.CharacterFile;
+import characterplus.DataFile;
 import characterplus.Settings;
 import characterplus.TagColors;
 import characterplus.Version;
@@ -148,7 +148,7 @@ class CharacterPlusTest {
 
         var path = TMP + "/characters.json";
         var errors = [];
-        var f = new CharacterFile(path);
+        var f = characterFile(path);
         var d = f.load(e -> errors.push(e));
         check(errors.length == 0 && d.get("1").alias == null, "missing file gives empty data");
         d.setAlias("1", "first");
@@ -156,20 +156,24 @@ class CharacterPlusTest {
         d.setAlias("1", "second");
         f.save(d);
         check(File.getContent(path + ".bak").indexOf("first") > 0, "previous file kept as .bak");
-        check(new CharacterFile(path).load(e -> errors.push(e)).get("1").alias == "second", "saved data loads");
+        check(characterFile(path).load(e -> errors.push(e)).get("1").alias == "second", "saved data loads");
         FileSystem.deleteFile(path);
-        check(new CharacterFile(path).load(e -> errors.push(e)).get("1").alias == "first", "falls back to .bak");
+        check(characterFile(path).load(e -> errors.push(e)).get("1").alias == "first", "falls back to .bak");
         File.saveContent(path, "{broken");
-        var broken = new CharacterFile(path);
+        var broken = characterFile(path);
         var shown = broken.load(e -> errors.push(e));
         check(errors.length == 1 && !broken.writable, "unreadable file reported, not writable");
         check(shown.get("1").alias == "first", "unreadable file shown from .bak");
         check(throws(() -> broken.save(new CharacterData())), "unreadable file is not overwritten");
         check(File.getContent(path) == "{broken", "unreadable file unchanged");
         FileSystem.deleteFile(path + ".bak");
-        var noBackup = new CharacterFile(path);
+        var noBackup = characterFile(path);
         check(noBackup.load(e -> errors.push(e)).get("1").alias == null
             && !noBackup.writable, "unreadable file without .bak gives empty data");
+    }
+
+    static function characterFile(path:String):DataFile<CharacterData> {
+        return new DataFile(path, CharacterData.fromJson, d -> d.toJson(), () -> new CharacterData());
     }
 
     static function tagColors():Void {

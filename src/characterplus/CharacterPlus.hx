@@ -47,7 +47,7 @@ class CharacterPlus {
     static inline var MENU_TEXT = 0x4A413C;
 
     static var settings:Settings;
-    static var file:CharacterFile;
+    static var file:DataFile<CharacterData>;
     static var data:CharacterData;
     // The open character selection and the game's full, unsorted list.
     static var screen:Dynamic;
@@ -66,7 +66,7 @@ class CharacterPlus {
 
     static function main():Void {
         log("version " + Version.VERSION);
-        file = new CharacterFile(DATA_FILE);
+        file = new DataFile(DATA_FILE, CharacterData.fromJson, d -> d.toJson(), () -> new CharacterData());
         data = file.load(e -> log("can't read " + e + ". The file is kept unchanged, changes are not saved."));
         settings = loadSettings();
         writeFormats();
