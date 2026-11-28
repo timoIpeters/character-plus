@@ -58,6 +58,8 @@ class CharacterPlus {
     // `heroID` of the character logged in last, null before the first log-in.
     static var playing:Null<String>;
     static var reader:SnapshotReader;
+    // Whether progress lists show only the missing entries; kept while the game runs.
+    static var listMissingOnly = false;
     // The stats panel of the open character selection, null while it is off or closed.
     static var statsPanel:Null<StatsPanel>;
     // True once a game error saved a snapshot this session; an error that repeats every frame writes once.
@@ -481,7 +483,10 @@ class CharacterPlus {
                 groups = SnapshotText.groups(entries, done);
             }
 
-            statsPanel.showList(bar, groups, () -> showStats(heroInfo));
+            statsPanel.showList(bar, groups, listMissingOnly, () -> showStats(heroInfo), () -> {
+                listMissingOnly = !listMissingOnly;
+                showList(heroInfo, snapshot, bar);
+            });
         } catch (e:Dynamic) {
             log("progress list: " + Std.string(e));
         }

@@ -33,6 +33,12 @@ class StatsPanel {
     static inline var BACK_SIZE = 18;
     static inline var BACK_GAP = 8;
     static inline var NO_LIST = "Log out once with this character to see the list.";
+    static inline var NOTHING_MISSING = "Nothing missing.";
+    // The filter switch of a list: two chips in the band color, the active one darker.
+    static inline var CHIP_GAP = 2;
+    static inline var CHIP_PADDING_X = 8;
+    static inline var CHIP_PADDING_Y = 2;
+    static inline var CHIP_ACTIVE_ALPHA = 0.45;
     // The full list scrolls inside this height, as the character list does in its 400 px.
     static inline var LIST_HEIGHT = 420;
     // Room for the list's scrollbar; the title row and the list's rows are this much narrower.
@@ -122,10 +128,11 @@ class StatsPanel {
         }
     }
 
-    /// Shows a full progress list instead of the card: the back button, the bar's title with its count, then
-    /// the entries under their headings in a scrolling list. `groups` is null when the snapshot was saved
+    /// Shows a full progress list instead of the card: the back button, the bar's title with its count and a
+    /// button that switches between all entries and the missing ones (`missingOnly`, flipped by `onToggle`),
+    /// then the entries under their headings in a scrolling list. `groups` is null when the snapshot was saved
     /// before the mod kept what is done.
-    public function showList(bar:StatsBar, groups:Null<Array<ProgressGroup>>, onBack:Void->Void):Void {
+    public function showList(bar:StatsBar, groups:Null<Array<ProgressGroup>>, missingOnly:Bool, onBack:Void->Void, onToggle:Void->Void):Void {
         clear();
 
         // The game's back button (`WindowHeaderBanner.setBackButton`: a `button-icon` with the `Back` icon) and
@@ -142,13 +149,16 @@ class StatsPanel {
         G.call("ui.UIElement", "set_onClick", back, [onBack]);
         text(title, escape(bar.label), MUTED_COLOR, HEADING_FONT);
 
-        // Below the title, so a long title never runs into it: the count on the right, in the column of the
-        // group counts below (the row is as wide as the list's rows, left of the scrollbar).
+        // Below the title, so a long title never runs into them: the filter on the left, the count on the right,
+        // in the column of the group counts below (the row is as wide as the list's rows, left of the
+        // scrollbar). In "Missing" mode the count reads like theirs, "N missing".
         var status = flow(content, "Stack");
         G.call("h2d.Flow", "set_minWidth", status, [LIST_ROW_WIDTH]);
         // The group counts and dots sit inside the band's padding; so does this count.
         G.call("h2d.Flow", "set_paddingRight", status, [BAND_PADDING_X]);
-        var countText = SnapshotText.number(bar.value) + "/" + SnapshotText.number(bar.total);
+        var countText = missingOnly ? SnapshotText.number(bar.total - bar.value) + " missing" : SnapshotText.number(bar.value)
+            + "/"
+            + SnapshotText.number(bar.total);
         var count = text(status, escape(countText), TEXT_COLOR, SMALL_FONT);
         var countProps = G.call("h2d.Flow", "getProperties", status, [count]);
         G.set(countProps, "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
@@ -158,6 +168,15 @@ class StatsPanel {
             text(content, escape(NO_LIST), TEXT_COLOR, SMALL_FONT);
             return;
         }
+
+        // A switch of two chips, "All" and "Missing", in the light band of the list headings; the active one
+        // darker with dark text. Clicking the other one switches.
+        var filter = flow(status, "Horizontal", CHIP_GAP);
+        chip(filter, "All", !missingOnly, onToggle);
+        chip(filter, "Missing", missingOnly, onToggle);
+        G.set(G.call("h2d.Flow", "getProperties", status, [filter]), "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
+
+        var shown = missingOnly ? SnapshotText.missing(groups) : groups;
 
         // The character list's scrolling (`character-select-screen .characters`, with the game's scrollbar);
         // inline styles replace its width, height and margins. Its spacing doesn't matter with one child.
@@ -173,7 +192,11 @@ class StatsPanel {
         var list = flow(scroll, "Vertical", GROUP_GAP);
         G.call("h2d.Flow", "set_minWidth", list, [LIST_ROW_WIDTH]);
 
-        for (group in groups) {
+        if (shown.length == 0) {
+            text(list, escape(NOTHING_MISSING), TEXT_COLOR, SMALL_FONT);
+        }
+
+        for (group in shown) {
             var block = flow(list, "Vertical", ENTRY_GAP);
 
             if (group.title != "") {
@@ -185,7 +208,8 @@ class StatsPanel {
                 pad(heading, BAND_PADDING_X, BAND_PADDING_Y);
                 text(heading, gameText(group.title), TEXT_COLOR, HEADING_FONT);
                 var got = Lambda.count(group.entries, e -> e.done);
-                right(heading, text(heading, escape(got + "/" + group.entries.length), TEXT_COLOR, SMALL_FONT));
+                var count = missingOnly ? group.entries.length + " missing" : got + "/" + group.entries.length;
+                right(heading, text(heading, escape(count), TEXT_COLOR, SMALL_FONT));
             }
 
             // The name indented under its heading, the status on the right: a dot in the bar color when done;
@@ -198,6 +222,18 @@ class StatsPanel {
                 text(row, gameText(e.name), e.done ? TEXT_COLOR : MISSING_COLOR, e.done ? SMALL_FONT : MISSING_FONT);
                 right(row, text(row, e.done ? "●" : "○", e.done ? BAR_COLOR : MISSING_COLOR, SMALL_FONT));
             }
+        }
+    }
+
+    // One chip of the list's filter switch; clicking an inactive one calls `onSwitch`.
+    function chip(parent:Dynamic, label:String, active:Bool, onSwitch:Void->Void):Void {
+        var c = element(parent, "Horizontal", 0);
+        G.call("h2d.Flow", "set_backgroundTile", c, [G.staticCall("h2d.Tile", "fromColor", [MUTED_COLOR, 1, 1, active ? CHIP_ACTIVE_ALPHA : BAND_ALPHA])]);
+        pad(c, CHIP_PADDING_X, CHIP_PADDING_Y);
+        text(c, escape(label), active ? TEXT_COLOR : MUTED_COLOR, SMALL_FONT);
+
+        if (!active) {
+            G.call("ui.UIElement", "set_onClick", c, [onSwitch]);
         }
     }
 

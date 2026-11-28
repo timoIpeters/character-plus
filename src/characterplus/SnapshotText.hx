@@ -151,6 +151,21 @@ class SnapshotText {
         return result;
     }
 
+    /// Only the missing entries of `groups`, without the groups that have none.
+    public static function missing(groups:Array<ProgressGroup>):Array<ProgressGroup> {
+        var result:Array<ProgressGroup> = [];
+
+        for (g in groups) {
+            var open = [for (e in g.entries) if (!e.done) e];
+
+            if (open.length > 0) {
+                result.push({title: g.title, entries: open});
+            }
+        }
+
+        return result;
+    }
+
     /// How long ago `seconds` is from `now`: "just now", "5 min ago", "3 h ago", "1 day ago", "12 days ago".
     public static function ago(seconds:Float, now:Float):String {
         var minutes = Math.floor((now - seconds) / 60);
