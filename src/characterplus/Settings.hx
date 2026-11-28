@@ -5,7 +5,9 @@ import characterplus.BadgeTheme;
 
 /// The mod's options, stored as JSON by Better Mod Settings. Keys missing from the file keep their default.
 class Settings {
-    static final KEYS = ["numberKeys", "numberKeysConnect", "resetSortAndFilter", "badgeTheme"];
+    static final KEYS = ["numberKeys", "numberKeysConnect", "resetSortAndFilter", "badgeTheme", "characterSelectKey", "characterSelectConfirm"];
+    // `hxd.Key.HOME`. No game action uses Home in the game's default bindings.
+    static inline var HOME = 36;
 
     /// Number keys select the character in that place of the list.
     public var numberKeys = true;
@@ -18,6 +20,12 @@ class Settings {
 
     /// Name of the `BadgeThemes` entry the tags are drawn in.
     public var badgeTheme = BadgeThemes.ALL[0].name;
+
+    /// `hxd.Key` code of the hotkey that leaves the game for the character selection, 0 for none.
+    public var characterSelectKey = HOME;
+
+    /// The character selection hotkey asks yes/no first, like Esc → Main menu.
+    public var characterSelectConfirm = true;
 
     public function new() {}
 
@@ -36,6 +44,13 @@ class Settings {
 
         if (BadgeThemes.names().indexOf(data.badgeTheme) >= 0) {
             s.badgeTheme = data.badgeTheme;
+        }
+
+        // Better Mod Settings stores a key without modifier as its code.
+        var key:Dynamic = data.characterSelectKey;
+
+        if (Std.isOfType(key, Int) && key >= 0) {
+            s.characterSelectKey = key;
         }
 
         return s;
@@ -82,6 +97,18 @@ class Settings {
                 options: BadgeThemes.names(),
                 tooltip: {enabled: true, tooltipText: "How tags look: Game (the game's menu colors with a color stripe), Outline (dark box, colored outline), Soft (a light pill in the tag color)."},
             },
+            {type: "title", label: "Hotkeys"},
+            {
+                key: "characterSelectKey",
+                label: "Back to character selection",
+                type: "keybinding",
+                tooltip: {
+                    enabled: true,
+                    tooltipText: "Leaves the game for the character selection, like Esc → Main menu."
+                },
+            },
+            checkbox("characterSelectConfirm", "Ask before leaving",
+                "The hotkey asks \"Return to the main menu?\" first, like Esc → Main menu. Off: it leaves right away."),
         ];
 
         return Json.stringify({configs: configs, displayName: "Character Plus", schemaVersion: 1}, null, "  ");

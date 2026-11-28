@@ -291,6 +291,29 @@ class CharacterPlus {
         }
     }
 
+    // The character selection hotkey, checked on every game update.
+    @:hlx.postfix(GameApp.update)
+    static function afterGameUpdate(app:Dynamic, dt:Float, result:Void):Void {
+        try {
+            CharacterSelectKey.update(app, () -> settings);
+        } catch (e:Dynamic) {
+            Log.once("characterSelectKey", "character selection key: " + Std.string(e));
+        }
+    }
+
+    // Enter opens the chat on press (`OpenChat`) and confirms a dialog on release (`DialogConfirm`). While
+    // the hotkey's dialog is open the chat stays closed, so one Enter answers Yes.
+    @:hlx.prefix(ui.hud.ChatBox.focus)
+    static function beforeChatFocus(chat:Dynamic):HlxPrefixControl {
+        try {
+            return CharacterSelectKey.asking() ? Skip : Continue;
+        } catch (e:Dynamic) {
+            Log.once("characterSelectKeyChat", "character selection key chat: " + Std.string(e));
+
+            return Continue;
+        }
+    }
+
     // The character selection closed (logged in, or opened character creation). Settings changes then
     // don't rebuild a list nobody sees.
     @:hlx.postfix(ui.win.BaseWindow.onRemove)
