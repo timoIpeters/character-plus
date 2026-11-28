@@ -101,18 +101,31 @@ class StatsPanel {
         return new StatsPanel(panel, content, escape);
     }
 
-    /// Shows a plain text, e.g. that there are no stats yet.
-    public function showText(value:String):Void {
+    /// Shows the Account/Character tabs and the chosen part; `character` is null without stats. The inactive
+    /// tab calls `onToggle`, a progress bar calls `onOpen`.
+    public function showCard(account:StatsCard, character:Null<StatsCard>, showAccount:Bool, onOpen:StatsBar->Void, onToggle:Void->Void):Void {
         clear();
-        text(content, escape(value), TEXT_COLOR, SMALL_FONT);
+
+        var tabs = flow(content, "Horizontal", CHIP_GAP);
+        chip(tabs, "Account", showAccount, onToggle);
+        chip(tabs, "Character", !showAccount, onToggle);
+
+        if (showAccount) {
+            fill(account, onOpen);
+        } else if (character == null) {
+            text(content, escape(SnapshotText.NO_STATS), TEXT_COLOR, SMALL_FONT);
+        } else {
+            fill(character, onOpen);
+        }
     }
 
-    /// Shows `card`: the time, then sections with a heading, divided by thin lines.
-    /// Clicking a progress label calls `onOpen` with its bar.
-    public function showCard(card:StatsCard, onOpen:StatsBar->Void):Void {
-        clear();
-
+    // Time, currencies, progress bars and activity rows, each section with its heading.
+    function fill(card:StatsCard, onOpen:StatsBar->Void):Void {
         var time = section("Time", false);
+
+        if (card.characters != null) {
+            row(time, "Characters with stats", card.characters);
+        }
 
         if (card.played != null) {
             row(time, "Play time", card.played);
@@ -122,7 +135,9 @@ class StatsPanel {
             row(time, "On this level", card.onLevel);
         }
 
-        row(time, "Last played", card.lastPlayed);
+        if (card.lastPlayed != null) {
+            row(time, "Last played", card.lastPlayed);
+        }
 
         if (card.currencies.length > 0) {
             currencies(section("Currencies"), card.currencies);

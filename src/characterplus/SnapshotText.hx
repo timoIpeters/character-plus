@@ -28,6 +28,7 @@ enum abstract ProgressKind(String) to String {
     var Zones = "zones";
     var Masteries = "masteries";
     var Achievements = "achievements";
+    var CharacterAchievements = "characterAchievements";
     var Pets = "pets";
 }
 
@@ -46,22 +47,33 @@ typedef StatsRow = {
     value:String,
 }
 
-/// What the stats card shows for a `Snapshot`, as plain text; the caller escapes it.
+/// One tab of the stats card (account or character), as plain text; the caller escapes it.
 typedef StatsCard = {
+    /// Characters with stats of all, e.g. "4 of 5"; account only.
+    characters:Null<String>,
     /// Play time, e.g. "80 h 12 min", null when unknown.
     played:Null<String>,
     /// Play time since the current level was reached, null when the game didn't record the level-up.
     onLevel:Null<String>,
-    /// When it was last played, relative and as a date, e.g. "2 days ago · Nov 26".
-    lastPlayed:String,
+    /// When it was last played, relative and as a date, e.g. "2 days ago · Nov 26"; character only.
+    lastPlayed:Null<String>,
     currencies:Array<StatsCurrency>,
-    /// Progress bars: the character's, then the account's (their help says so).
     bars:Array<StatsBar>,
     rows:Array<StatsRow>,
 }
 
+// Each null when unknown.
+private typedef CurrencyValues = {
+    amount:Null<Int>,
+    earned:Null<Int>,
+    spent:Null<Int>,
+}
+
 /// Texts of the stats card for a `Snapshot`.
 class SnapshotText {
+    static inline var RIFTS = "Rift_NbCompleted";
+    static inline var GATES = "Rift_NbGatesClosed_InOneRift";
+    static inline var JOBS = "Jobs_NbLearnt";
     static final MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
     /// Shown for a character without a snapshot.
@@ -69,13 +81,15 @@ class SnapshotText {
 
     static inline var HELP_ZONES = "Areas this character has explored. An area counts once its name has appeared on screen when you first entered it.";
     static inline var HELP_MASTERIES = "Skill masteries this character has learnt.";
-    static inline var HELP_ACHIEVEMENTS = "Achievements unlocked on this account. The same for every character.";
-    static inline var HELP_PETS = "Pets in this account's collection. The same for every character.";
+    static inline var HELP_CHARACTER_ACHIEVEMENTS = "Achievements this character has unlocked itself.";
+    static inline var HELP_ACHIEVEMENTS = "Achievements unlocked on this account by any character.";
+    static inline var HELP_PETS = "Pets in this account's collection.";
 
-    /// The card for `s`, with times relative to `now` (seconds since 1970). Values the snapshot lacks are
-    /// left out; a count without a known total becomes a row instead of a bar.
+    /// The character tab for `s`, times relative to `now` (seconds since 1970). Missing values are left out;
+    /// a count without a total becomes a row.
     public static function card(s:Snapshot, now:Float):StatsCard {
         var card:StatsCard = {
+            characters: null,
             played: s.playTime == null ? null : duration(s.playTime),
             onLevel: s.playTime != null
             && s.levelReachedAt != null
@@ -87,37 +101,82 @@ class SnapshotText {
         };
 
         for (id in currencyOrder(s)) {
-            var amount = s.currencies.get(id);
-            var stats = s.currencyStats.get(id);
-            var counters = DataRules.CURRENCY_COUNTERS.get(id);
-            var earned = counters != null
-                && counters.earned != null ? s.counters.get(counters.earned) : (stats == null ? null : stats.earned);
-            var spent = counters != null
-                && counters.spent != null ? s.counters.get(counters.spent) : (stats == null ? null : abs(stats.spent));
-            var tip = [];
-
-            if (earned != null) {
-                tip.push("Earned: " + number(earned));
-            }
-
-            if (spent != null) {
-                tip.push("Spent: " + number(spent));
-            }
-
-            if (amount != null || tip.length > 0) {
-                card.currencies.push({id: id, amount: amount == null ? "?" : number(amount), tip: tip});
-            }
+            currency(card, id, currencyValues(s, id));
         }
 
         progress(card, Zones, "Zones", s.zones, s.zonesTotal, HELP_ZONES);
         progress(card, Masteries, "Masteries", s.masteries, s.masteriesTotal, HELP_MASTERIES);
-        progress(card, Achievements, "Achievements", s.achievements, s.achievementsTotal, HELP_ACHIEVEMENTS);
-        progress(card, Pets, "Pets", s.pets, s.petsTotal, HELP_PETS);
-        row(card, "Rifts completed", s.counters.get("Rift_NbCompleted"), null);
-        row(card, "Most gates in one rift", s.counters.get("Rift_NbGatesClosed_InOneRift"), null);
-        row(card, "Jobs learnt", s.counters.get("Jobs_NbLearnt"), s.jobsTotal);
+        progress(card, CharacterAchievements, "Achievements", s.characterAchievements, s.achievementsTotal, HELP_CHARACTER_ACHIEVEMENTS);
+        row(card, "Rifts completed", s.counters.get(RIFTS), null);
+        row(card, "Most gates in one rift", s.counters.get(GATES), null);
+        row(card, "Jobs learnt", s.counters.get(JOBS), s.jobsTotal);
 
         return card;
+    }
+
+    /// The account tab from the snapshots of all characters (null without stats): sums, the best rift, and
+    /// achievements and pets from the newest snapshot.
+    public static function account(characters:Array<Null<Snapshot>>):StatsCard {
+        var saved = newestFirst([for (s in characters) if (s != null) s]);
+        var card:StatsCard = {
+            characters: saved.length + " of " + characters.length,
+            played: null,
+            onLevel: null,
+            lastPlayed: null,
+            currencies: [],
+            bars: [],
+            rows: [],
+        };
+        var times = [for (s in saved) if (s.playTime != null) s.playTime];
+
+        if (times.length > 0) {
+            card.played = duration(Lambda.fold(times, (t, total) -> total + t, 0.0));
+        }
+
+        var ids:Array<String> = [];
+
+        for (s in saved) {
+            for (id in currencyOrder(s)) {
+                if (ids.indexOf(id) < 0) {
+                    ids.push(id);
+                }
+            }
+        }
+
+        for (id in ids) {
+            var values = [for (s in saved) currencyValues(s, id)];
+            currency(card, id, {
+                amount: sum([for (v in values) v.amount]),
+                earned: sum([for (v in values) v.earned]),
+                spent: sum([for (v in values) v.spent]),
+            });
+        }
+
+        var achievements = Lambda.find(saved, s -> s.achievements != null);
+        var pets = Lambda.find(saved, s -> s.pets != null);
+
+        if (achievements != null) {
+            progress(card, Achievements, "Achievements", achievements.achievements, achievements.achievementsTotal, HELP_ACHIEVEMENTS);
+        }
+
+        if (pets != null) {
+            progress(card, Pets, "Pets", pets.pets, pets.petsTotal, HELP_PETS);
+        }
+
+        row(card, "Rifts completed", sum([for (s in saved) s.counters.get(RIFTS)]), null);
+        var gates = [for (s in saved) if (s.counters.get(GATES) != null) s.counters.get(GATES)];
+        row(card, "Most gates in one rift", gates.length == 0 ? null : Lambda.fold(gates, (g, best) -> g > best ? g : best, 0), null);
+        // Each character can learn every job, so the total is the sum of theirs.
+        var learning = [for (s in saved) if (s.counters.get(JOBS) != null) s];
+        var jobsTotal = Lambda.exists(learning, s -> s.jobsTotal == null) ? null : sum([for (s in learning) s.jobsTotal]);
+        row(card, "Jobs learnt", sum([for (s in learning) s.counters.get(JOBS)]), jobsTotal);
+
+        return card;
+    }
+
+    /// The newest snapshot with done ids for `kind`, for the list of an account bar.
+    public static function newest(characters:Array<Null<Snapshot>>, kind:ProgressKind):Null<Snapshot> {
+        return Lambda.find(newestFirst([for (s in characters) if (s != null) s]), s -> done(s, kind) != null);
     }
 
     /// The ids the snapshot marks done for `kind`, null when it was saved before it kept them.
@@ -126,6 +185,7 @@ class SnapshotText {
             case Zones: s.zonesDone;
             case Masteries: s.masteriesDone;
             case Achievements: s.achievementsDone;
+            case CharacterAchievements: s.characterAchievementsDone;
             case Pets: s.petsDone;
         }
     }
@@ -252,6 +312,48 @@ class SnapshotText {
         }
 
         return (n < 0 ? "-" : "") + digits + out;
+    }
+
+    static function currencyValues(s:Snapshot, id:String):CurrencyValues {
+        var stats = s.currencyStats.get(id);
+        var counters = DataRules.CURRENCY_COUNTERS.get(id);
+
+        return {
+            amount: s.currencies.get(id),
+            earned: counters != null && counters.earned != null ? s.counters.get(counters.earned) : (stats == null ? null : stats.earned),
+            spent: counters != null && counters.spent != null ? s.counters.get(counters.spent) : (stats == null ? null : abs(stats.spent)),
+        };
+    }
+
+    // Amount ("?" when unknown) with earned and spent as its tip; left out when nothing is known.
+    static function currency(card:StatsCard, id:String, v:CurrencyValues):Void {
+        var tip = [];
+
+        if (v.earned != null) {
+            tip.push("Earned: " + number(v.earned));
+        }
+
+        if (v.spent != null) {
+            tip.push("Spent: " + number(v.spent));
+        }
+
+        if (v.amount != null || tip.length > 0) {
+            card.currencies.push({id: id, amount: v.amount == null ? "?" : number(v.amount), tip: tip});
+        }
+    }
+
+    // The sum of the known values, null when none is known.
+    static function sum(values:Array<Null<Int>>):Null<Int> {
+        var known = [for (v in values) if (v != null) (v : Int)];
+
+        return known.length == 0 ? null : Lambda.fold(known, (v, total) -> total + v, 0);
+    }
+
+    static function newestFirst(list:Array<Snapshot>):Array<Snapshot> {
+        var sorted = list.copy();
+        sorted.sort((a, b) -> a.savedAt < b.savedAt ? 1 : (a.savedAt > b.savedAt ? -1 : 0));
+
+        return sorted;
     }
 
     // The game's order saved with the snapshot, otherwise every currency it has values for, A-Z.

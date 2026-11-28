@@ -1,6 +1,7 @@
 package characterplus;
 
 import characterplus.Snapshots;
+import characterplus.SnapshotText;
 import characterplus.Game as G;
 
 /// Reads a `Snapshot` of the played character from the running game (`GameApp`).
@@ -114,6 +115,16 @@ class SnapshotReader {
                 s.counters.set(id, G.integer(G.call("st.player.Progress", "getCounter", p, [id])));
             }
         });
+        // Built once: each name goes through the game's text formatting.
+        var achievements:Null<Array<ProgressEntry>> = null;
+        function allAchievements():Array<ProgressEntry> {
+            if (achievements == null) {
+                achievements = ProgressList.achievements();
+            }
+
+            return achievements;
+        }
+
         part(errors, "achievements", () -> {
             // Achievements belong to the account (`AccountProgress.achievements`: id → unlock time).
             var unlocked = G.field(G.field(account(app), "achievements"), "map");
@@ -122,10 +133,23 @@ class SnapshotReader {
                 throw "no account achievements";
             }
 
-            var all = ProgressList.achievements();
+            var all = allAchievements();
             s.achievementsDone = [for (a in all) if (G.call("haxe.ds.StringMap", "get", unlocked, [a.id]) != null) a.id];
             s.achievements = s.achievementsDone.length;
             s.achievementsTotal = all.length;
+        });
+        part(errors, "character achievements", () -> {
+            // The character's own unlocks (`Progress.achievements`: id → true), also of achievements the account
+            // already had (`workbench/research/achievements.md`).
+            var unlocked = G.field(G.field(p, "achievements"), "map");
+
+            if (unlocked == null) {
+                throw "no character achievements";
+            }
+
+            var all = allAchievements();
+            s.characterAchievementsDone = [for (a in all) if (G.call("haxe.ds.StringMap", "get", unlocked, [a.id]) == true) a.id];
+            s.characterAchievements = s.characterAchievementsDone.length;
         });
         part(errors, "zones", () -> {
             var explored = G.field(G.field(p, "zones"), "map");

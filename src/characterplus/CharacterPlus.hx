@@ -60,6 +60,8 @@ class CharacterPlus {
     static var reader:SnapshotReader;
     // Whether progress lists show only the missing entries; kept while the game runs.
     static var listMissingOnly = false;
+    // Whether the stats card shows the Account tab; kept while the game runs.
+    static var statsShowAccount = false;
     // The stats panel of the open character selection, null while it is off or closed.
     static var statsPanel:Null<StatsPanel>;
     // True once a game error saved a snapshot this session; an error that repeats every frame writes once.
@@ -447,7 +449,7 @@ class CharacterPlus {
         ]);
     }
 
-    // Shows the saved stats of the selected character in the panel.
+    // Shows the saved stats of the account and the selected character in the panel.
     static function showStats(heroInfo:Dynamic):Void {
         if (statsPanel == null) {
             return;
@@ -459,25 +461,32 @@ class CharacterPlus {
         }
 
         var snapshot = snapshots.get(G.text(G.field(heroInfo, "heroID")));
-
-        if (snapshot == null) {
-            statsPanel.showText(SnapshotText.NO_STATS);
-        } else {
-            statsPanel.showCard(SnapshotText.card(snapshot, Sys.time()), bar -> showList(heroInfo, snapshot, bar));
-        }
+        // Only the characters still on the list count for the account.
+        var all = [for (id in allIds()) snapshots.get(id)];
+        var character = snapshot == null ? null : SnapshotText.card(snapshot, Sys.time());
+        statsPanel.showCard(SnapshotText.account(all), character, statsShowAccount, bar -> {
+            var source = switch (bar.kind) {
+                case Achievements | Pets: SnapshotText.newest(all, bar.kind);
+                case _: snapshot;
+            }
+            showList(heroInfo, source, bar);
+        }, () -> {
+            statsShowAccount = !statsShowAccount;
+            showStats(heroInfo);
+        });
     }
 
-    // The full list of a progress bar, built from the game data with what the snapshot marks done.
-    static function showList(heroInfo:Dynamic, snapshot:Snapshot, bar:StatsBar):Void {
+    // The full list of a progress bar, built from the game data with what `snapshot` marks done.
+    static function showList(heroInfo:Dynamic, snapshot:Null<Snapshot>, bar:StatsBar):Void {
         try {
-            var done = SnapshotText.done(snapshot, bar.kind);
+            var done = snapshot == null ? null : SnapshotText.done(snapshot, bar.kind);
             var groups = null;
 
             if (done != null) {
                 var entries = switch (bar.kind) {
                     case Zones: ProgressList.zones();
                     case Masteries: ProgressList.masteries(ProgressList.classUnit(G.text(G.field(G.field(heroInfo, "header"), "kind"))));
-                    case Achievements: ProgressList.achievements();
+                    case Achievements | CharacterAchievements: ProgressList.achievements();
                     case Pets: ProgressList.pets();
                 }
                 groups = SnapshotText.groups(entries, done);

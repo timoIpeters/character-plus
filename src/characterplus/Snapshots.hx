@@ -28,6 +28,8 @@ typedef Snapshot = {
     /// Achievements unlocked on the account, of `achievementsTotal` available ones.
     ?achievements:Int,
     ?achievementsTotal:Int,
+    /// Achievements this character unlocked itself, of the same `achievementsTotal`.
+    ?characterAchievements:Int,
     /// Zones the character explored, of `zonesTotal` released ones.
     ?zones:Int,
     ?zonesTotal:Int,
@@ -39,11 +41,12 @@ typedef Snapshot = {
     ?masteriesTotal:Int,
     /// Crafting jobs there are; the learnt ones are the counter `Jobs_NbLearnt`.
     ?jobsTotal:Int,
-    /// Ids of what is done, to mark it in the full lists: explored zones, learnt masteries, unlocked
-    /// achievements and owned pets (the last two of the account).
+    /// Ids of what is done, to mark it in the full lists: explored zones, learnt masteries, achievements of
+    /// the account and of the character, and owned pets (of the account).
     ?zonesDone:Array<String>,
     ?masteriesDone:Array<String>,
     ?achievementsDone:Array<String>,
+    ?characterAchievementsDone:Array<String>,
     ?petsDone:Array<String>,
 }
 
@@ -105,6 +108,7 @@ class Snapshots {
                 counters: ints(v.counters),
                 achievements: intOrNull(v.achievements),
                 achievementsTotal: intOrNull(v.achievementsTotal),
+                characterAchievements: intOrNull(v.characterAchievements),
                 zones: intOrNull(v.zones),
                 zonesTotal: intOrNull(v.zonesTotal),
                 pets: intOrNull(v.pets),
@@ -115,6 +119,7 @@ class Snapshots {
                 zonesDone: strings(v.zonesDone),
                 masteriesDone: strings(v.masteriesDone),
                 achievementsDone: strings(v.achievementsDone),
+                characterAchievementsDone: strings(v.characterAchievementsDone),
                 petsDone: strings(v.petsDone),
             });
         }

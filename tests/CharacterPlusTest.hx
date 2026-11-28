@@ -224,9 +224,10 @@ class CharacterPlusTest {
         var night = card.currencies[1];
         check(night.id == "Nightblood" && night.amount == "0" && night.tip.join("|") == "Earned: 30|Spent: 30", "zero amount with stats");
         check(card.currencies.length == 2, "currencies without amount or stats left out");
-        check(card.bars.length == 1 && card.bars[0].label == "Achievements" && card.bars[0].value == 103 && card.bars[0].total == 214,
-            "account bar with its total");
-        check(card.bars[0].help.indexOf("account") > 0 && card.bars[0].kind == Achievements, "bar with its kind and help text");
+        check(card.bars.length == 1 && card.bars[0].label == "Achievements" && card.bars[0].value == 40 && card.bars[0].total == 214,
+            "character achievements against all achievements");
+        check(card.bars[0].kind == CharacterAchievements && card.characters == null, "character bar kind, no character count");
+        accountCard();
         var entries:Array<ProgressEntry> = [
             {id: "a", name: "Shore", group: "Meridion"},
             {id: "b", name: "Hills", group: "Enripit"},
@@ -247,7 +248,7 @@ class CharacterPlusTest {
         marked.zonesDone = ["z1"];
         check(SnapshotText.done(marked, Zones).join(",") == "z1"
             && SnapshotText.done(marked, Pets) == null, "done ids per kind, null when not kept");
-        check([for (r in card.rows) r.label + "=" + r.value].join("|") == "Pets=3|Rifts completed=4|Jobs learnt=3/6",
+        check([for (r in card.rows) r.label + "=" + r.value].join("|") == "Rifts completed=4|Jobs learnt=3/6",
             "counts without total become rows, jobs with their total");
         var ordered = sample();
         ordered.currencyIds = ["Gold", "DemonicSoul", "Nightblood"];
@@ -294,6 +295,34 @@ class CharacterPlusTest {
             "character bars before account bars, a bar needs a positive total");
     }
 
+    static function accountCard():Void {
+        var older = sample();
+        older.savedAt -= 86400;
+        older.achievements = 90;
+        older.pets = 1;
+        older.counters.set("Rift_NbGatesClosed_InOneRift", 9);
+        older.currencyIds = ["Gold", "DemonicSoul"];
+        older.currencies.set("DemonicSoul", 7);
+        var newer = sample();
+        newer.counters.set("Rift_NbGatesClosed_InOneRift", 5);
+        var account = SnapshotText.account([older, null, newer]);
+        check(account.characters == "2 of 3" && account.played == "4 h 06 min" && account.lastPlayed == null,
+            "account: characters with stats and summed play time");
+        check([for (c in account.currencies) c.id + "=" + c.amount].join(",") == "Gold=24,690,Nightblood=0,DemonicSoul=7",
+            "account currencies summed, newest snapshot's order first");
+        check(account.currencies[0].tip.join("|") == "Earned: 490,658|Spent: 489,682", "account earned and spent summed");
+        check([for (b in account.bars) b.label + "=" + b.value + "/" + b.total].join(",") == "Achievements=103/214"
+            && account.bars[0].kind == Achievements,
+            "account achievements from the newest snapshot, pets without total as a row");
+        check([for (r in account.rows) r.label + "=" + r.value].join("|") == "Pets=3|Rifts completed=8|Most gates in one rift=9|Jobs learnt=6/12",
+            "account rows: summed rifts and jobs, best gates");
+        check(SnapshotText.newest([older, newer], Achievements) == null, "no list without done ids");
+        older.achievementsDone = ["a"];
+        check(SnapshotText.newest([older, null, newer], Achievements) == older, "list from the newest snapshot with done ids");
+        var none = SnapshotText.account([null]);
+        check(none.characters == "0 of 1" && none.played == null && none.currencies.length == 0 && none.rows.length == 0, "account without stats");
+    }
+
     static function snapshotJson(id:String, snapshot:Snapshot):String {
         var s = new Snapshots();
         s.set(id, snapshot);
@@ -311,6 +340,7 @@ class CharacterPlusTest {
             counters: {},
             achievements: 103,
             achievementsTotal: 214,
+            characterAchievements: 40,
             pets: 3,
             jobsTotal: 6,
         };
