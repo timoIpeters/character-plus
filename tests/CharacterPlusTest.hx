@@ -186,7 +186,12 @@ class CharacterPlusTest {
         check(Settings.parse(s.toJson()).numberKeysConnect, "json round trip");
         var formats:Dynamic = haxe.Json.parse(Settings.formatsJson());
         var keys = [for (c in (formats.configs : Array<Dynamic>)) if (c.key != null) c.key];
-        check(keys.join(",") == "numberKeys,numberKeysConnect,resetSortAndFilter,badgeTheme", "settings page lists all options");
+        check(keys.join(",") == "numberKeys,numberKeysConnect,resetSortAndFilter,badgeTheme,characterSelectKey", "settings page lists all options");
+        check(d.characterSelectKey == 36, "character selection key defaults to Home");
+        check(Settings.parse('{"characterSelectKey":116}').characterSelectKey == 116, "character selection key read");
+        check(Settings.parse('{"characterSelectKey":0}').characterSelectKey == 0, "character selection key can be unbound");
+        check(Settings.parse('{"characterSelectKey":"F5"}').characterSelectKey == 36, "character selection key of wrong type keeps the default");
+        check(Settings.parse(d.toJson()).characterSelectKey == 36, "character selection key json round trip");
         check(d.badgeTheme == "Game", "default badge theme");
         check(Settings.parse('{"badgeTheme":"Soft"}').badgeTheme == "Soft", "known badge theme read");
         check(Settings.parse('{"badgeTheme":"Neon"}').badgeTheme == "Game", "unknown badge theme keeps the default");
