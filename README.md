@@ -1,6 +1,6 @@
 # Character Plus
 
-A better character selection for Farever: aliases, colored tags, sorting and filtering, and number keys to pick a character.
+A better character selection for Farever: aliases, colored tags, sorting and filtering, number keys to pick a character, and each character's play time, currencies and stats.
 
 ## Features
 
@@ -10,12 +10,14 @@ A better character selection for Farever: aliases, colored tags, sorting and fil
 - **Filtering.** Show only the characters with one tag.
 - **Your own order.** Move characters up, down or to a place of your choice.
 - **Number keys.** Keys 1-8 select the character at that place; optionally they log in right away. Each character shows its number.
+- **Stats card.** A card on the right of the character selection shows the selected character's play time and when it was last played, its currencies as icons (hover for earned and spent), progress bars for zones and masteries and, marked as account-wide, achievements and pets, plus rifts and jobs learnt. The mod saves them when you log out, switch characters, change servers or quit. A character shows stats once you have logged out with it with the mod installed.
 
 All data stays on your PC. Nothing is sent to the game's server, and the real character names don't change.
 
 ## How to use
 
 - **Right-click a character:** Alias…, Tag…, Tag color, Move up, Move down, Move to.
+- **Select a character:** its saved stats appear in the panel on the right.
 - **Sort button** (top right of the character list): Sort by, Filter by tag, Reset sort and filter, Reset manual order.
 
 ## Settings
@@ -28,6 +30,7 @@ Esc → Mod Settings → Character Plus.
 | Log in right away                                                  | off     |
 | Reset sorting and filter (each time the character selection opens) | on      |
 | Badge theme: Game, Outline or Soft                                 | Game    |
+| Show stats panel                                                   | on      |
 
 ## Requirements
 
@@ -38,7 +41,7 @@ Esc → Mod Settings → Character Plus.
 
 Install with Vortex, or extract the archive into the Farever game folder, so that the mod ends up in `<Farever folder>\hlx\mods\character-plus\`.
 
-Your aliases, tags and order are stored in `hlx\config\character-plus\characters.json`, the settings in `hlx\config\character-plus\config.json`.
+Your aliases, tags and order are stored in `hlx\config\character-plus\characters.json`, the saved stats in `snapshots.json` and the settings in `config.json` in the same folder.
 
 ## License
 

@@ -1,6 +1,9 @@
 import characterplus.CharacterData;
 import characterplus.BadgeTheme;
 import characterplus.DataFile;
+import characterplus.DataRules;
+import characterplus.Snapshots;
+import characterplus.SnapshotText;
 import characterplus.Settings;
 import characterplus.TagColors;
 import characterplus.Version;
@@ -22,9 +25,12 @@ class CharacterPlusTest {
         manualOrder();
         json();
         file();
+        snapshots();
+        snapshotText();
         tagColors();
         settings();
         characterLimit();
+        dataRules();
 
         if (failures > 0) {
             Sys.println(failures + " check(s) failed");
@@ -176,6 +182,142 @@ class CharacterPlusTest {
         return new DataFile(path, CharacterData.fromJson, d -> d.toJson(), () -> new CharacterData());
     }
 
+    static function snapshots():Void {
+        var s = new Snapshots();
+        s.set("-12345678901234567", sample());
+        var back = Snapshots.fromJson(s.toJson());
+        var got = back.get("-12345678901234567");
+        check(got != null && got.playTime == 7384.5 && got.currencies.get("Gold") == 12345, "snapshot json round trip");
+        check(got.currencyStats.get("Gold").spent == 244841 && got.counters.get("Rift_NbCompleted") == 4, "stats and counters round trip");
+        check(got.achievementsTotal == 214 && got.jobsTotal == 6 && got.zonesTotal == null, "totals round trip");
+        var withDone = sample();
+        withDone.achievementsDone = ["EarnGold_1000", "Complete_Rift"];
+        check(Snapshots.fromJson(snapshotJson("7", withDone)).get("7").achievementsDone.join(",") == "EarnGold_1000,Complete_Rift", "done ids round trip");
+        check(got.zones == null && got.pets == 3, "missing collection value stays null");
+        check(back.get("1") == null, "unknown character has no snapshot");
+        check(throws(() -> s.set("abc", sample())), "non-integer id refused");
+        check(throws(() -> Snapshots.fromJson('{"characters":{"1":{"playTime":5}}}')), "snapshot without savedAt refused");
+        check(throws(() -> Snapshots.fromJson('{broken')), "broken json refused");
+        var loose = Snapshots.fromJson('{"characters":{"1":{"savedAt":1,"playTime":"x","currencies":{"Gold":"a","Nightblood":2},"currencyStats":{"Gold":{"earned":1}}}}}');
+        var l = loose.get("1");
+        check(l.playTime == null && l.currencies.get("Gold") == null && l.currencies.get("Nightblood") == 2, "fields of the wrong type dropped");
+        check(l.currencyStats.get("Gold") == null, "incomplete currency stats dropped");
+    }
+
+    static function snapshotText():Void {
+        check(SnapshotText.duration(30) == "< 1 min", "duration under a minute");
+        check(SnapshotText.duration(45 * 60 + 59) == "45 min", "duration in minutes");
+        check(SnapshotText.duration(3 * 3600 + 5 * 60) == "3 h 05 min", "duration in hours");
+        check(SnapshotText.duration(250 * 3600) == "250 h 00 min", "long duration stays in hours");
+        check(SnapshotText.number(0) == "0" && SnapshotText.number(999) == "999", "small numbers");
+        check(SnapshotText.number(1234567) == "1,234,567" && SnapshotText.number(-1000) == "-1,000", "grouped numbers");
+        var now = 1764264300 + 2 * 86400 + 600;
+        var card = SnapshotText.card(sample(), now);
+        check(card.played == "2 h 03 min" && card.onLevel == "1 h 03 min", "exact play time and time on this level");
+        var saved = Date.fromTime(1764264300 * 1000.0);
+        check(card.lastPlayed == "2 days ago · "
+            + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][saved.getMonth()] + " " + saved.getDate(),
+            "last played with how long ago and the date");
+        var gold = card.currencies[0];
+        check(gold.id == "Gold" && gold.amount == "12,345" && gold.tip.join("|") == "Earned: 245,329|Spent: 244,841",
+            "gold earned from its counter, spent from the stats");
+        var night = card.currencies[1];
+        check(night.id == "Nightblood" && night.amount == "0" && night.tip.join("|") == "Earned: 30|Spent: 30", "zero amount with stats");
+        check(card.currencies.length == 2, "currencies without amount or stats left out");
+        check(card.bars.length == 1 && card.bars[0].label == "Achievements" && card.bars[0].value == 103 && card.bars[0].total == 214,
+            "account bar with its total");
+        check(card.bars[0].help.indexOf("account") > 0 && card.bars[0].kind == Achievements, "bar with its kind and help text");
+        var entries:Array<ProgressEntry> = [
+            {id: "a", name: "Shore", group: "Meridion"},
+            {id: "b", name: "Hills", group: "Enripit"},
+            {id: "c", name: "Bay", group: "Meridion"},
+        ];
+        var grouped = SnapshotText.groups(entries, ["c"]);
+        check(grouped.length == 2 && grouped[0].title == "Meridion" && grouped[1].title == "Enripit", "groups in order of first appearance");
+        check(grouped[0].entries.length == 2 && !grouped[0].entries[0].done && grouped[0].entries[1].done, "entries marked done by id");
+        var marked = sample();
+        marked.zonesDone = ["z1"];
+        check(SnapshotText.done(marked, Zones).join(",") == "z1"
+            && SnapshotText.done(marked, Pets) == null, "done ids per kind, null when not kept");
+        check([for (r in card.rows) r.label + "=" + r.value].join("|") == "Pets=3|Rifts completed=4|Jobs learnt=3/6",
+            "counts without total become rows, jobs with their total");
+        var ordered = sample();
+        ordered.currencyIds = ["Gold", "DemonicSoul", "Nightblood"];
+        ordered.currencies.set("DemonicSoul", 0);
+        check([for (c in SnapshotText.card(ordered, now).currencies) c.id].join(",") == "Gold,DemonicSoul,Nightblood", "currencies in the saved game order");
+        var craft = sample();
+        craft.currencyIds = ["Gold", "CraftPoint"];
+        craft.currencies.set("CraftPoint", 120);
+        craft.counters.set("CraftPoint_TotalEarned", 900);
+        craft.counters.set("CraftPoint_TotalSpent", 780);
+        var cp = SnapshotText.card(craft, now).currencies[1];
+        check(cp.id == "CraftPoint" && cp.amount == "120" && cp.tip.join("|") == "Earned: 900|Spent: 780",
+            "craft points with earned and spent from their counters");
+        check(Snapshots.fromJson('{"characters":{"1":{"savedAt":1,"currencyIds":["Gold",3,"Nightblood"]}}}')
+            .get("1")
+            .currencyIds.join(",") == "Gold,Nightblood",
+            "currency ids read, wrong entries dropped");
+        var unread:Snapshot = {savedAt: 0, currencies: {}, currencyStats: {}, counters: {}};
+        unread.currencyStats.set("DemonicSoul", {earned: 5, spent: 0});
+        check(SnapshotText.card(unread, 0).currencies[0].amount == "?", "unknown amount with known stats shows ?");
+        var bare = SnapshotText.card({savedAt: 0, currencies: {}, currencyStats: {}, counters: {}}, 30);
+        check(bare.played == null
+            && bare.onLevel == null
+            && StringTools.startsWith(bare.lastPlayed, "just now · ")
+            && bare.currencies.length == 0
+            && bare.rows.length == 0,
+            "empty snapshot shows only when it was saved");
+        check(SnapshotText.ago(0, 59) == "just now"
+            && SnapshotText.ago(0, 300) == "5 min ago"
+            && SnapshotText.ago(0, 3 * 3600) == "3 h ago",
+            "ago in minutes and hours");
+        check(SnapshotText.ago(0, 86400) == "1 day ago" && SnapshotText.ago(0, 12 * 86400) == "12 days ago", "ago in days");
+        check(SnapshotText.duration(1234 * 3600 + 300) == "1,234 h 05 min", "long play time grouped");
+        var t = 1764264300.0;
+        check(SnapshotText.lastPlayed(t, t + 360) == "6 min ago · " + DateTools.format(Date.fromTime(t * 1000), "%H:%M"), "within a day: the time");
+        check(StringTools.endsWith(SnapshotText.lastPlayed(t, t + 400 * 86400), ", " + Date.fromTime(t * 1000).getFullYear()), "after a year: with the year");
+        var zones = sample();
+        zones.zones = 89;
+        zones.zonesTotal = 97;
+        zones.masteries = 5;
+        zones.masteriesTotal = 0;
+        var zc = SnapshotText.card(zones, now);
+        check([for (x in zc.bars) x.label].join(",") == "Zones,Achievements" && zc.rows[0].label == "Masteries",
+            "character bars before account bars, a bar needs a positive total");
+    }
+
+    static function snapshotJson(id:String, snapshot:Snapshot):String {
+        var s = new Snapshots();
+        s.set(id, snapshot);
+
+        return s.toJson();
+    }
+
+    static function sample():Snapshot {
+        var s:Snapshot = {
+            savedAt: 1764264300,
+            playTime: 7384.5,
+            levelReachedAt: 3600,
+            currencies: {},
+            currencyStats: {},
+            counters: {},
+            achievements: 103,
+            achievementsTotal: 214,
+            pets: 3,
+            jobsTotal: 6,
+        };
+        s.currencies.set("Nightblood", 0);
+        s.currencies.set("Gold", 12345);
+        s.currencyStats.set("Gold", {earned: 0, spent: 244841});
+        s.currencyStats.set("Nightblood", {earned: 30, spent: 30});
+        s.counters.set("Gold_TotalEarned", 245329);
+        s.counters.set("Jobs_NbLearnt", 3);
+        s.counters.set("Rift_NbCompleted", 4);
+        s.counters.set("Luck_Mount", 2);
+
+        return s;
+    }
+
     static function tagColors():Void {
         check(Lambda.exists(TagColors.PALETTE, c -> c.rgb == TagColors.DEFAULT), "default color is in the palette");
     }
@@ -190,7 +332,7 @@ class CharacterPlusTest {
         check(Settings.parse(s.toJson()).numberKeysConnect, "json round trip");
         var formats:Dynamic = haxe.Json.parse(Settings.formatsJson());
         var keys = [for (c in (formats.configs : Array<Dynamic>)) if (c.key != null) c.key];
-        check(keys.join(",") == "numberKeys,numberKeysConnect,resetSortAndFilter,badgeTheme,characterSelectKey,characterSelectConfirm",
+        check(keys.join(",") == "numberKeys,numberKeysConnect,resetSortAndFilter,badgeTheme,statsPanel,characterSelectKey,characterSelectConfirm",
             "settings page lists all options");
         check(d.characterSelectKey == 36, "character selection key defaults to Home");
         check(Settings.parse('{"characterSelectKey":116}').characterSelectKey == 116, "character selection key read");
@@ -199,6 +341,7 @@ class CharacterPlusTest {
         check(Settings.parse(d.toJson()).characterSelectKey == 36, "character selection key json round trip");
         check(d.characterSelectConfirm && !Settings.parse('{"characterSelectConfirm":false}').characterSelectConfirm,
             "character selection key asks by default, can leave right away");
+        check(d.statsPanel && !Settings.parse('{"statsPanel":false}').statsPanel, "stats panel on by default, can be turned off");
         check(d.badgeTheme == "Game", "default badge theme");
         check(Settings.parse('{"badgeTheme":"Soft"}').badgeTheme == "Soft", "known badge theme read");
         check(Settings.parse('{"badgeTheme":"Neon"}').badgeTheme == "Game", "unknown badge theme keeps the default");
@@ -236,6 +379,78 @@ class CharacterPlusTest {
             + " (data.cdb: "
             + limit
             + "); check NumberKeys, more than 9 needs other keys");
+    }
+
+    // The game data rules the mod shares with game code (`DataRules`), against the extracted game data
+    // (`update_data.py`). A failure after a game update names the rule to adjust.
+    static function dataRules():Void {
+        var path = "../game-files/data/data.cdb";
+
+        if (!FileSystem.exists(path)) {
+            Sys.println("SKIP data rules: " + path + " missing");
+
+            return;
+        }
+
+        var data:Dynamic = haxe.Json.parse(File.getContent(path));
+        var sheets = new Map<String, Dynamic>();
+
+        for (sheet in (data.sheets : Array<Dynamic>)) {
+            sheets.set(sheet.name, sheet);
+        }
+
+        var unitFlags = enumNames(sheets.get("unit"), "flags");
+        check(unitFlags.indexOf("NoCollection") == DataRules.NO_COLLECTION_BIT,
+            "unit flag NoCollection is bit "
+            + DataRules.NO_COLLECTION_BIT
+            + " (data.cdb: "
+            + unitFlags.indexOf("NoCollection")
+            + ")");
+        var achTypes = enumNames(sheets.get("ach"), "type");
+        check(achTypes.indexOf("Achievement") == DataRules.ACHIEVEMENT_TYPE,
+            "achievement type Achievement is "
+            + DataRules.ACHIEVEMENT_TYPE
+            + " (data.cdb: "
+            + achTypes.indexOf("Achievement")
+            + ")");
+        var zoneTypes = enumNames(sheets.get("zone"), "type");
+        check(zoneTypes.indexOf("SubLocation") == DataRules.SUB_LOCATION,
+            "zone type SubLocation is "
+            + DataRules.SUB_LOCATION
+            + " (data.cdb: "
+            + zoneTypes.indexOf("SubLocation")
+            + ")");
+        var units:Array<Dynamic> = sheets.get("unit").lines;
+        check(Lambda.exists(units, u -> u.type == DataRules.PET_TYPE), "units of pet type " + DataRules.PET_TYPE + " exist");
+        var counters = [for (c in (sheets.get("counter").lines : Array<Dynamic>)) (c.id : String)];
+
+        for (id in DataRules.COUNTERS) {
+            check(counters.indexOf(id) >= 0, "counter " + id + " exists");
+        }
+
+        var items:Array<Dynamic> = sheets.get("item").lines;
+
+        for (id => c in DataRules.CURRENCY_COUNTERS) {
+            var item:Dynamic = Lambda.find(items, i -> i.id == id);
+            check(item != null && item.type == DataRules.CURRENCY_TYPE, "item " + id + " is a currency");
+
+            for (counter in [c.earned, c.spent]) {
+                check(counter == null || DataRules.COUNTERS.indexOf(counter) >= 0, "currency counter " + counter + " is saved");
+            }
+        }
+    }
+
+    // Value names of an enum or flags column, in order: its type is "<kind>:<name>,<name>,…".
+    static function enumNames(sheet:Dynamic, column:String):Array<String> {
+        for (c in (sheet.columns : Array<Dynamic>)) {
+            if (c.name == column) {
+                var type:String = c.typeStr;
+
+                return type.substr(type.indexOf(":") + 1).split(",");
+            }
+        }
+
+        return [];
     }
 
     static function entries():Array<ListEntry> {
