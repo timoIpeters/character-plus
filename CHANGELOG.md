@@ -23,5 +23,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Aliases, colored tags with badge themes, sorting and filtering, manual order, and number keys to select or log in with a character.
 
-[Unreleased]: https://github.com/timoIpeters/character-plus/compare/v1.0.0...HEAD
+[2.0.0]: https://github.com/timoIpeters/character-plus/releases/tag/v2.0.0
 [1.0.0]: https://github.com/timoIpeters/character-plus/releases/tag/v1.0.0
