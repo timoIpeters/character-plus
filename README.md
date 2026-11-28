@@ -10,7 +10,7 @@ A better character selection for Farever: aliases, colored tags, sorting and fil
 - **Filtering.** Show only the characters with one tag.
 - **Your own order.** Move characters up, down or to a place of your choice.
 - **Number keys.** Keys 1-8 select the character at that place; optionally they log in right away. Each character shows its number.
-- **Stats card.** A card on the right of the character selection with two tabs. **Account:** play time, currencies (hover for earned and spent), rifts and jobs added up over your characters, the best rift, and the account's achievements and pets. **Character:** the selected character's play time and when it was last played, its currencies, progress bars for zones, masteries and the achievements it unlocked itself, plus rifts and jobs learnt. The mod saves them when you log out, switch characters, change servers or quit. A character shows stats, and counts for the account, once you have logged out with it with the mod installed.
+- **Stats card.** A card on the right of the character selection with two tabs. **Account:** play time, currencies (hover for earned and spent), rifts and jobs added up over your characters, the best rift, and the account's achievements and pets. **Character:** the selected character's play time and when it was last played, its currencies, progress bars for zones, masteries and the achievements it unlocked itself, its crafting jobs with their levels, and rifts. The mod saves them when you log out, switch characters, change servers or quit. A character shows stats, and counts for the account, once you have logged out with it with the mod installed.
 
 All data stays on your PC. Nothing is sent to the game's server, and the real character names don't change.
 

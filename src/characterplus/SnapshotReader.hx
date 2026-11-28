@@ -3,6 +3,7 @@ package characterplus;
 import characterplus.Snapshots;
 import characterplus.SnapshotText;
 import characterplus.Game as G;
+import haxe.DynamicAccess;
 
 /// Reads a `Snapshot` of the played character from the running game (`GameApp`).
 class SnapshotReader {
@@ -179,19 +180,26 @@ class SnapshotReader {
             s.masteriesTotal = all.length;
         });
         part(errors, "jobs", () -> {
-            // Jobs that have recipes (`craft.job`) are the ones learnt; gathering jobs have none. Today 6,
-            // the number the achievement `LearnJob_All` asks for.
-            var jobs = new Map<String, Bool>();
+            var craft = [for (j in ProgressList.craftJobs()) j.id];
+            s.jobsTotal = craft.length;
+            // One entry per learnt job (`HeroSpecialization.jobs`, `workbench/research/jobs.md`).
+            var specialization = G.field(G.field(app, "hero"), "specialization");
 
-            for (recipe in sheet("craft")) {
-                var job = G.text(G.field(recipe, "job"));
+            if (specialization == null) {
+                throw "no specialization";
+            }
 
-                if (job != "") {
-                    jobs.set(job, true);
+            var levels:DynamicAccess<Int> = {};
+
+            for (j in G.elements(G.field(specialization, "jobs"))) {
+                var id = G.text(G.field(j, "job"));
+
+                if (craft.indexOf(id) >= 0) {
+                    levels.set(id, G.integer(G.field(j, "level")));
                 }
             }
 
-            s.jobsTotal = Lambda.count(jobs);
+            s.jobs = levels;
         });
 
         return s;

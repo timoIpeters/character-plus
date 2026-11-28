@@ -41,6 +41,8 @@ typedef Snapshot = {
     ?masteriesTotal:Int,
     /// Crafting jobs there are; the learnt ones are the counter `Jobs_NbLearnt`.
     ?jobsTotal:Int,
+    /// Level per learnt crafting job id, e.g. `Blacksmith`.
+    ?jobs:DynamicAccess<Int>,
     /// Ids of what is done, to mark it in the full lists: explored zones, learnt masteries, achievements of
     /// the account and of the character, and owned pets (of the account).
     ?zonesDone:Array<String>,
@@ -116,6 +118,7 @@ class Snapshots {
                 masteries: intOrNull(v.masteries),
                 masteriesTotal: intOrNull(v.masteriesTotal),
                 jobsTotal: intOrNull(v.jobsTotal),
+                jobs: v.jobs == null ? null : ints(v.jobs),
                 zonesDone: strings(v.zonesDone),
                 masteriesDone: strings(v.masteriesDone),
                 achievementsDone: strings(v.achievementsDone),

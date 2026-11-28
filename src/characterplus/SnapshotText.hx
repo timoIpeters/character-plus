@@ -17,6 +17,13 @@ typedef ProgressEntry = {
     group:String,
 }
 
+/// A crafting job with the highest level its recipes lead to, null when unknown.
+typedef CraftJob = {
+    id:String,
+    name:String,
+    maxLevel:Null<Int>,
+}
+
 /// A heading of a progress list with its entries, each marked done or not.
 typedef ProgressGroup = {
     title:String,
@@ -41,6 +48,12 @@ typedef StatsBar = {
     help:String,
 }
 
+/// A crafting job of the stats card; `level` is "Lv. 4/7", null when not learnt.
+typedef StatsJob = {
+    name:String,
+    level:Null<String>,
+}
+
 /// A label with its value on the right.
 typedef StatsRow = {
     label:String,
@@ -59,6 +72,9 @@ typedef StatsCard = {
     lastPlayed:Null<String>,
     currencies:Array<StatsCurrency>,
     bars:Array<StatsBar>,
+    /// Learnt crafting jobs, e.g. "4/6", and all crafting jobs; character only.
+    jobsLearnt:Null<String>,
+    jobs:Array<StatsJob>,
     rows:Array<StatsRow>,
 }
 
@@ -85,9 +101,9 @@ class SnapshotText {
     static inline var HELP_ACHIEVEMENTS = "Achievements unlocked on this account by any character.";
     static inline var HELP_PETS = "Pets in this account's collection.";
 
-    /// The character tab for `s`, times relative to `now` (seconds since 1970). Missing values are left out;
-    /// a count without a total becomes a row.
-    public static function card(s:Snapshot, now:Float):StatsCard {
+    /// The character tab for `s`, times relative to `now` (seconds since 1970); `craftJobs` lists the jobs.
+    /// Missing values are left out; a count without a total becomes a row.
+    public static function card(s:Snapshot, now:Float, ?craftJobs:Array<CraftJob>):StatsCard {
         var card:StatsCard = {
             characters: null,
             played: s.playTime == null ? null : duration(s.playTime),
@@ -97,6 +113,8 @@ class SnapshotText {
             lastPlayed: lastPlayed(s.savedAt, now),
             currencies: [],
             bars: [],
+            jobsLearnt: null,
+            jobs: [],
             rows: [],
         };
 
@@ -109,7 +127,17 @@ class SnapshotText {
         progress(card, CharacterAchievements, "Achievements", s.characterAchievements, s.achievementsTotal, HELP_CHARACTER_ACHIEVEMENTS);
         row(card, "Rifts completed", s.counters.get(RIFTS), null);
         row(card, "Most gates in one rift", s.counters.get(GATES), null);
-        row(card, "Jobs learnt", s.counters.get(JOBS), s.jobsTotal);
+
+        // Snapshots saved before the levels were kept have only the count.
+        if (s.jobs != null && craftJobs != null && craftJobs.length > 0) {
+            var levels = s.jobs;
+            card.jobs = [
+                for (j in craftJobs) {name: j.name, level: levels.exists(j.id) ? jobLevel(levels.get(j.id), j.maxLevel) : null}
+            ];
+            card.jobsLearnt = Lambda.count(card.jobs, j -> j.level != null) + "/" + craftJobs.length;
+        } else {
+            row(card, "Jobs learnt", s.counters.get(JOBS), s.jobsTotal);
+        }
 
         return card;
     }
@@ -125,6 +153,8 @@ class SnapshotText {
             lastPlayed: null,
             currencies: [],
             bars: [],
+            jobsLearnt: null,
+            jobs: [],
             rows: [],
         };
         var times = [for (s in saved) if (s.playTime != null) s.playTime];
@@ -340,6 +370,16 @@ class SnapshotText {
         if (v.amount != null || tip.length > 0) {
             card.currencies.push({id: id, amount: v.amount == null ? "?" : number(v.amount), tip: tip});
         }
+    }
+
+    // "Lv. 4/7"; "Lv. 9" when the maximum is unknown or the level is above it.
+    static function jobLevel(level:Int, maxLevel:Null<Int>):String {
+        return "Lv. " + level + (maxLevel != null && level <= maxLevel ? "/" + maxLevel : "");
+    }
+
+    /// One above the highest level-up recipe level (`HeroSpecialization.willLevelUp`), null without any.
+    public static function maxJobLevel(recipeLevels:Array<Int>):Null<Int> {
+        return recipeLevels.length == 0 ? null : Lambda.fold(recipeLevels, (l, best) -> l > best ? l : best, 0) + 1;
     }
 
     // The sum of the known values, null when none is known.

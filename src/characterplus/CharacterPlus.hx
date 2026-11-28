@@ -463,7 +463,7 @@ class CharacterPlus {
         var snapshot = snapshots.get(G.text(G.field(heroInfo, "heroID")));
         // Only the characters still on the list count for the account.
         var all = [for (id in allIds()) snapshots.get(id)];
-        var character = snapshot == null ? null : SnapshotText.card(snapshot, Sys.time());
+        var character = snapshot == null ? null : SnapshotText.card(snapshot, Sys.time(), craftJobs());
         statsPanel.showCard(SnapshotText.account(all), character, statsShowAccount, bar -> {
             var source = switch (bar.kind) {
                 case Achievements | Pets: SnapshotText.newest(all, bar.kind);
@@ -474,6 +474,17 @@ class CharacterPlus {
             statsShowAccount = !statsShowAccount;
             showStats(heroInfo);
         });
+    }
+
+    // The crafting jobs from the game data; none when it can't be read, then the card shows only the count.
+    static function craftJobs():Array<CraftJob> {
+        try {
+            return ProgressList.craftJobs();
+        } catch (e:Dynamic) {
+            Log.once("craft jobs", "stats panel jobs: " + Std.string(e));
+
+            return [];
+        }
     }
 
     // The full list of a progress bar, built from the game data with what `snapshot` marks done.

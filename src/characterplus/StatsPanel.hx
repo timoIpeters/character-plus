@@ -37,6 +37,7 @@ class StatsPanel {
     static inline var BACK_GAP = 8;
     static inline var NO_LIST = "Log out once with this character to see the list.";
     static inline var NOTHING_MISSING = "Nothing missing.";
+    static inline var NOT_LEARNT = "Not learnt";
     // A copied list row: a band in the bar color and "Copied" instead of its dot, shown for `COPIED_SECONDS`,
     // then faded out. The tooltip names what was copied.
     static inline var COPIED_TIP = "Copied: ";
@@ -145,6 +146,20 @@ class StatsPanel {
 
         if (card.bars.length > 0) {
             bars(section("Progress"), card.bars, onOpen);
+        }
+
+        // A job not learnt yet looks like a missing list entry.
+        if (card.jobsLearnt != null) {
+            var jobs = section("Jobs");
+            row(jobs, "Learnt", card.jobsLearnt);
+
+            for (j in card.jobs) {
+                if (j.level == null) {
+                    row(jobs, j.name, NOT_LEARNT, MISSING_COLOR, MISSING_FONT);
+                } else {
+                    row(jobs, j.name, j.level);
+                }
+            }
         }
 
         if (card.rows.length > 0) {
@@ -349,11 +364,11 @@ class StatsPanel {
     }
 
     // A label with its value on the right.
-    function row(parent:Dynamic, label:String, value:String):Void {
+    function row(parent:Dynamic, label:String, value:String, valueColor = TEXT_COLOR, valueFont = SMALL_FONT):Void {
         var line = flow(parent, "Stack");
         G.call("h2d.Flow", "set_minWidth", line, [CONTENT_WIDTH]);
         text(line, escape(label), TEXT_COLOR, SMALL_FONT);
-        var right = text(line, escape(value), TEXT_COLOR, SMALL_FONT);
+        var right = text(line, escape(value), valueColor, valueFont);
         G.set(G.call("h2d.Flow", "getProperties", line, [right]), "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
     }
 

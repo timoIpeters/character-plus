@@ -126,6 +126,41 @@ class ProgressList {
         return list;
     }
 
+    /// Crafting jobs (the jobs with recipes) in the game data's order, named by `texts.v`, e.g. "Jeweler".
+    public static function craftJobs():Array<CraftJob> {
+        // Every job with recipes, with the levels of its level-up recipes (those with a cost).
+        var levelUps = new Map<String, Array<Int>>();
+
+        for (recipe in sheet("craft")) {
+            var job = G.text(G.field(recipe, "job"));
+
+            if (!levelUps.exists(job)) {
+                levelUps.set(job, []);
+            }
+
+            if (G.integer(G.field(recipe, "cost")) > 0) {
+                levelUps.get(job).push(G.integer(G.field(recipe, "level")));
+            }
+        }
+
+        var list:Array<CraftJob> = [];
+
+        for (j in sheet("job")) {
+            var id = G.text(G.field(j, "id"));
+            var title = G.field(G.field(j, "texts"), "v");
+
+            if (levelUps.exists(id)) {
+                list.push({
+                    id: id,
+                    name: Std.isOfType(title, String) && title != "" ? title : id,
+                    maxLevel: SnapshotText.maxJobLevel(levelUps.get(id)),
+                });
+            }
+        }
+
+        return list;
+    }
+
     /// The class's unit data by its id (`header.kind`), e.g. `Warrior`.
     public static function classUnit(kind:String):Dynamic {
         return G.call("haxe.ds.StringMap", "get", G.field(G.staticField("Data", "unit"), "byId"), [kind]);

@@ -228,6 +228,7 @@ class CharacterPlusTest {
             "character achievements against all achievements");
         check(card.bars[0].kind == CharacterAchievements && card.characters == null, "character bar kind, no character count");
         accountCard();
+        jobs(now);
         var entries:Array<ProgressEntry> = [
             {id: "a", name: "Shore", group: "Meridion"},
             {id: "b", name: "Hills", group: "Enripit"},
@@ -293,6 +294,33 @@ class CharacterPlusTest {
         var zc = SnapshotText.card(zones, now);
         check([for (x in zc.bars) x.label].join(",") == "Zones,Achievements" && zc.rows[0].label == "Masteries",
             "character bars before account bars, a bar needs a positive total");
+    }
+
+    static function jobs(now:Float):Void {
+        var craftJobs:Array<CraftJob> = [
+            {id: "Blacksmith", name: "Blacksmith", maxLevel: 7},
+            {id: "Jeweller", name: "Jeweler", maxLevel: 7},
+            {id: "Cook", name: "Cook", maxLevel: null},
+            {id: "Enchanter", name: "Enchanter", maxLevel: 7},
+        ];
+        var s = sample();
+        s.jobs = {};
+        s.jobs.set("Blacksmith", 4);
+        s.jobs.set("Cook", 1);
+        s.jobs.set("Enchanter", 9);
+        var card = SnapshotText.card(s, now, craftJobs);
+        check(card.jobsLearnt == "3/4"
+            && [for (j in card.jobs) j.name + "=" + j.level].join(",") == "Blacksmith=Lv. 4/7,Jeweler=null,Cook=Lv. 1,Enchanter=Lv. 9",
+            "jobs in game order with level and maximum; no maximum when unknown or exceeded");
+        check(SnapshotText.maxJobLevel([1, 6, 4, 6]) == 7
+            && SnapshotText.maxJobLevel([]) == null, "max job level one above the highest level-up recipe");
+        check(!Lambda.exists(card.rows, r -> r.label == "Jobs learnt"), "jobs section replaces the jobs learnt row");
+        var old = SnapshotText.card(sample(), now, craftJobs);
+        check(old.jobs.length == 0 && old.jobsLearnt == null && Lambda.exists(old.rows, r -> r.value == "3/6"),
+            "snapshot without levels keeps the jobs learnt row");
+        var read = Snapshots.fromJson(snapshotJson("7", s)).get("7");
+        check(read.jobs.get("Blacksmith") == 4 && read.jobs.get("Cook") == 1, "job levels saved and read");
+        check(Snapshots.fromJson(snapshotJson("7", sample())).get("7").jobs == null, "no job levels stay null");
     }
 
     static function accountCard():Void {
