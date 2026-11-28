@@ -5,7 +5,7 @@ import characterplus.BadgeTheme;
 
 /// The mod's options, stored as JSON by Better Mod Settings. Keys missing from the file keep their default.
 class Settings {
-    static final KEYS = ["numberKeys", "numberKeysConnect", "resetSortAndFilter", "badgeTheme", "characterSelectKey"];
+    static final KEYS = ["numberKeys", "numberKeysConnect", "resetSortAndFilter", "badgeTheme", "characterSelectKey", "characterSelectConfirm"];
     // `hxd.Key.HOME`. No game action uses Home in the game's default bindings.
     static inline var HOME = 36;
 
@@ -23,6 +23,9 @@ class Settings {
 
     /// `hxd.Key` code of the hotkey that leaves the game for the character selection, 0 for none.
     public var characterSelectKey = HOME;
+
+    /// The character selection hotkey asks yes/no first, like Esc → Main menu.
+    public var characterSelectConfirm = true;
 
     public function new() {}
 
@@ -104,6 +107,8 @@ class Settings {
                     tooltipText: "Leaves the game for the character selection, like Esc → Main menu."
                 },
             },
+            checkbox("characterSelectConfirm", "Ask before leaving",
+                "The hotkey asks \"Return to the main menu?\" first, like Esc → Main menu. Off: it leaves right away."),
         ];
 
         return Json.stringify({configs: configs, displayName: "Character Plus", schemaVersion: 1}, null, "  ");
