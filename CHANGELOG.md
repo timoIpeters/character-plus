@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to Character Plus are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - Unreleased
+
+### Added
+
+- Hotkey **Home** returns to the character selection, like Esc → Main menu. Rebindable in the mod settings.
+- The hotkey asks for confirmation first. Setting "Ask before leaving" (on by default) turns this off.
+- Stats card on the right of the character selection, saved each time you log out, switch characters, change servers or quit:
+  - **Account** tab: play time, currencies, rifts and jobs over all characters, the best rift, achievements and pets.
+  - **Character** tab: play time, time on the current level, last played, currencies with earned and spent, progress bars for zones, masteries and achievements, rifts, and crafting job levels.
+- Clicking a progress bar opens its full list. An All / Missing switch filters it, and clicking an entry copies its name.
+- Setting "Show stats panel" (on by default) hides the card.
+
+## [1.0.0] - 2026-11-26
+
+### Added
+
+- Aliases, colored tags with badge themes, sorting and filtering, manual order, and number keys to select or log in with a character.
+
+[Unreleased]: https://github.com/timoIpeters/character-plus/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/timoIpeters/character-plus/releases/tag/v1.0.0
