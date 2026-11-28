@@ -238,6 +238,11 @@ class CharacterPlusTest {
         var open = SnapshotText.missing(SnapshotText.groups(entries, ["b", "c"]));
         check(open.length == 1 && open[0].title == "Meridion" && open[0].entries.length == 1 && open[0].entries[0].name == "Shore",
             "missing only: done entries and complete groups left out");
+        check(SnapshotText.plain('<img src="/icon/x"/> <font color="#fff">Sky</font>light &amp;  <b>Tower</b>') == "Skylight & Tower",
+            "plain text: tags dropped, entities decoded, spaces collapsed");
+        check(SnapshotText.plain("Skylight Tower") == "Skylight Tower", "plain text unchanged without markup");
+        check(SnapshotText.fade(0, 1, 0.5) == 1 && SnapshotText.fade(0.9, 1, 0.5) == 1, "fade holds");
+        check(SnapshotText.fade(1.25, 1, 0.5) == 0.5 && SnapshotText.fade(3, 1, 0.5) == 0, "fade falls to 0");
         var marked = sample();
         marked.zonesDone = ["z1"];
         check(SnapshotText.done(marked, Zones).join(",") == "z1"

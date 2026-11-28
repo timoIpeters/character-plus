@@ -17,7 +17,7 @@ All data stays on your PC. Nothing is sent to the game's server, and the real ch
 ## How to use
 
 - **Right-click a character:** Alias…, Tag…, Tag color, Move up, Move down, Move to.
-- **Select a character:** its saved stats appear in the panel on the right.
+- **Select a character:** its saved stats appear in the panel on the right. Click a progress bar to see its list, click an entry to copy its name (handy for looking it up).
 - **Sort button** (top right of the character list): Sort by, Filter by tag, Reset sort and filter, Reset manual order.
 
 ## Settings

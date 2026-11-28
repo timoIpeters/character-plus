@@ -220,6 +220,27 @@ class SnapshotText {
         return ago(seconds, now) + " · " + when;
     }
 
+    /// `ui.comp.FmtText` markup as plain text: `<b>Skylight</b> &amp; Tower` gives "Skylight & Tower".
+    public static function plain(markup:String):String {
+        var text = ~/<[^>]*>/g.replace(markup, "");
+
+        // `&amp;` last, so "&amp;lt;" stays "&lt;".
+        for (entity in [["&lt;", "<"], ["&gt;", ">"], ["&quot;", "\""], ["&#39;", "'"], ["&amp;", "&"]]) {
+            text = text.split(entity[0]).join(entity[1]);
+        }
+
+        return StringTools.trim(~/\s+/g.replace(text, " "));
+    }
+
+    /// The opacity `t` seconds in: 1 for `hold` seconds, then down to 0 over `fadeOut` seconds.
+    public static function fade(t:Float, hold:Float, fadeOut:Float):Float {
+        if (t < hold) {
+            return 1;
+        }
+
+        return Math.max(0, 1 - (t - hold) / fadeOut);
+    }
+
     /// Digits in groups of three: "12,345".
     public static function number(n:Int):String {
         var digits = Std.string(abs(n));

@@ -3,6 +3,9 @@ package characterplus;
 import characterplus.SnapshotText;
 import characterplus.Game as G;
 
+// A list row, its status text and the dot and color that text shows when the row isn't marked as copied.
+private typedef CopiedRow = {row:Dynamic, mark:Dynamic, dot:String, color:Int};
+
 /// The saved stats of the selected character, as a card on the right of the character selection: the play
 /// time, then sections for currencies (icons), progress bars, account-wide progress and a few counters. It mirrors the game's character list:
 /// class `mainPanel` gives it the window background, padding, top margin and header; inline styles move it
@@ -34,6 +37,13 @@ class StatsPanel {
     static inline var BACK_GAP = 8;
     static inline var NO_LIST = "Log out once with this character to see the list.";
     static inline var NOTHING_MISSING = "Nothing missing.";
+    // A copied list row: a band in the bar color and "Copied" instead of its dot, shown for `COPIED_SECONDS`,
+    // then faded out. The tooltip names what was copied.
+    static inline var COPIED_TIP = "Copied: ";
+    static inline var COPIED_MARK = "Copied";
+    static inline var COPIED_ALPHA = 0.3;
+    static inline var COPIED_SECONDS = 0.5;
+    static inline var COPIED_FADE_OUT = 0.4;
     // The filter switch of a list: two chips in the band color, the active one darker.
     static inline var CHIP_GAP = 2;
     static inline var CHIP_PADDING_X = 8;
@@ -60,6 +70,9 @@ class StatsPanel {
     final panel:Dynamic;
     final content:Dynamic;
     final escape:String->String;
+    var copied:Null<CopiedRow> = null;
+    // Numbers the copies, so the fade of an earlier copy stops when the row is copied again.
+    var copies = 0;
 
     function new(panel:Dynamic, content:Dynamic, escape:String->String) {
         this.panel = panel;
@@ -213,15 +226,79 @@ class StatsPanel {
             }
 
             // The name indented under its heading, the status on the right: a dot in the bar color when done;
-            // when missing a hollow dot, the name lighter and in the game's italic.
+            // when missing a hollow dot, the name lighter and in the game's italic. A click copies the name.
             for (e in group.entries) {
-                var row = flow(block, "Stack");
+                var row = element(block, "Stack", 0);
                 G.call("h2d.Flow", "set_minWidth", row, [LIST_ROW_WIDTH]);
                 pad(row, BAND_PADDING_X, 0);
                 G.call("h2d.Flow", "set_paddingLeft", row, [ENTRY_INDENT]);
                 text(row, gameText(e.name), e.done ? TEXT_COLOR : MISSING_COLOR, e.done ? SMALL_FONT : MISSING_FONT);
-                right(row, text(row, e.done ? "●" : "○", e.done ? BAR_COLOR : MISSING_COLOR, SMALL_FONT));
+                var dot = e.done ? "●" : "○";
+                var color = e.done ? BAR_COLOR : MISSING_COLOR;
+                var mark = text(row, dot, color, SMALL_FONT);
+                right(row, mark);
+                var state = {row: row, mark: mark, dot: dot, color: color};
+                G.call("ui.UIElement", "set_onClick", row, [() -> copyName(state, e.name)]);
             }
+        }
+    }
+
+    // Copies the entry's name as the game shows it (`formatTextToFmt` resolves `[ref]`s), marks the row and
+    // shows a tooltip, as the friend list does for a copied invite code (`SocialUI.copyInviteCode`).
+    function copyName(state:CopiedRow, name:String):Void {
+        var row = state.row;
+
+        try {
+            var text = SnapshotText.plain(G.text(G.staticCall("ui.BaseUI", "formatTextToFmt", [name, null])));
+            G.staticCall("hxd.System", "setClipboardText", [text]);
+
+            unmark();
+            copied = state;
+            G.call("h2d.Flow", "set_backgroundTile", row, [G.staticCall("h2d.Tile", "fromColor", [BAR_COLOR, 1, 1, COPIED_ALPHA])]);
+            setText(state.mark, COPIED_MARK, TEXT_COLOR);
+            // `set_backgroundTile` creates the band as the flow's `background` object.
+            var band = G.field(row, "background");
+            // `waitUntil` runs the function every frame until it returns true.
+            copies++;
+            var copy = copies;
+            var start = haxe.Timer.stamp();
+            G.call("ui.UIElement", "waitUntil", row, [
+                (_:Float) -> {
+                    if (copy != copies) {
+                        return true;
+                    }
+
+                    var t = haxe.Timer.stamp() - start;
+
+                    if (t >= COPIED_SECONDS + COPIED_FADE_OUT) {
+                        unmark();
+
+                        return true;
+                    }
+
+                    var alpha = SnapshotText.fade(t, COPIED_SECONDS, COPIED_FADE_OUT);
+                    G.set(band, "alpha", alpha);
+                    G.set(state.mark, "alpha", alpha);
+
+                    return false;
+                }
+            ]);
+
+            var tip = G.create("ui.SimpleTip", [escape(COPIED_TIP + text), null, null]);
+            var anchor = G.call("ui.UIElement", "getTipAnchor", row);
+            G.call("ui.BaseUI", "setTip", G.staticField("ui.BaseUI", "current"), [tip, anchor, G.field(row, "tipPosition"), null]);
+        } catch (e:Dynamic) {
+            Log.once("copy name", "stats panel copy name: " + Std.string(e));
+        }
+    }
+
+    // Removes the band and puts the dot back.
+    function unmark():Void {
+        if (copied != null) {
+            G.call("h2d.Flow", "set_backgroundTile", copied.row, [null]);
+            setText(copied.mark, copied.dot, copied.color);
+            G.set(copied.mark, "alpha", 1.0);
+            copied = null;
         }
     }
 
@@ -251,6 +328,7 @@ class StatsPanel {
     }
 
     function clear():Void {
+        copied = null;
         G.call("h2d.Flow", "removeChildren", content);
         G.call("h2d.Object", "set_visible", panel, [true]);
     }
@@ -343,10 +421,14 @@ class StatsPanel {
     // A game `text` with one of the game's font classes.
     function text(parent:Dynamic, markup:String, color:Int, font:String):Dynamic {
         var t = G.component("text", parent, [""], font);
-        G.call("h2d.Text", "set_textColor", t, [color]);
-        G.call(G.typeName(t), "set_text", t, [markup]);
+        setText(t, markup, color);
 
         return t;
+    }
+
+    function setText(t:Dynamic, markup:String, color:Int):Void {
+        G.call("h2d.Text", "set_textColor", t, [color]);
+        G.call(G.typeName(t), "set_text", t, [markup]);
     }
 
     function tip(element:Dynamic, title:String, lines:Array<String>):Void {
