@@ -291,6 +291,16 @@ class CharacterPlus {
         }
     }
 
+    // The character selection hotkey, checked on every game update.
+    @:hlx.postfix(GameApp.update)
+    static function afterGameUpdate(app:Dynamic, dt:Float, result:Void):Void {
+        try {
+            CharacterSelectKey.update(app, () -> settings);
+        } catch (e:Dynamic) {
+            Log.once("characterSelectKey", "character selection key: " + Std.string(e));
+        }
+    }
+
     // The character selection closed (logged in, or opened character creation). Settings changes then
     // don't rebuild a list nobody sees.
     @:hlx.postfix(ui.win.BaseWindow.onRemove)
