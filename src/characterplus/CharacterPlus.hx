@@ -7,6 +7,8 @@ import hlx.runtime.HlxPrefixControl;
 import hlx.runtime.HlxPrefixResult;
 import characterplus.BadgeTheme;
 import characterplus.CharacterData;
+import characterplus.Snapshots;
+import characterplus.SnapshotText;
 import characterplus.Game as G;
 
 /// What the mod changed on one character slot of the open list.
@@ -27,14 +29,16 @@ private enum ScrollTarget {
     Reveal(id:String);
 }
 
-/// Character selection improvements: aliases, colored tags, a sortable and filterable list, and number keys.
-/// Right-click a character for its menu; the header's button sorts and filters. Data:
-/// `hlx/config/character-plus/characters.json`, settings: Esc → Mod Settings (Better Mod Settings).
+/// Character selection improvements: aliases, colored tags, a sortable and filterable list, number keys, and
+/// stats saved while a character is played. Right-click a character for its menu; the header's button sorts
+/// and filters. Data: `hlx/config/character-plus/characters.json` and `snapshots.json`, settings: Esc → Mod
+/// Settings (Better Mod Settings).
 
 @:build(hlx.runtime.Mod.build())
 class CharacterPlus {
     static inline var MOD_NAME = "character-plus";
     static inline var DATA_FILE = "hlx/config/character-plus/characters.json";
+    static inline var SNAPSHOT_FILE = "hlx/config/character-plus/snapshots.json";
     // HLX ModConfig location, read and written by Better Mod Settings.
     static inline var SETTINGS_FILE = "hlx/config/character-plus/config.json";
     // The settings page Better Mod Settings shows for this mod.
@@ -47,8 +51,25 @@ class CharacterPlus {
     static inline var MENU_TEXT = 0x4A413C;
 
     static var settings:Settings;
-    static var file:CharacterFile;
+    static var file:DataFile<CharacterData>;
     static var data:CharacterData;
+    static var snapshotFile:DataFile<Snapshots>;
+    static var snapshots:Snapshots;
+    // `heroID` of the character logged in last, null before the first log-in.
+    static var playing:Null<String>;
+    static var reader:SnapshotReader;
+    // Whether progress lists show only the missing entries; kept while the game runs.
+    static var listMissingOnly = false;
+    // Whether the stats card shows the Account tab; kept while the game runs.
+    static var statsShowAccount = false;
+    // The stats panel of the open character selection, null while it is off or closed.
+    static var statsPanel:Null<StatsPanel>;
+    // True once a game error saved a snapshot this session; an error that repeats every frame writes once.
+    static var errorSaved = false;
+    // The world (`GameApp.layer`) a snapshot was taken in when leaving began (`leaveGame`, `connectTo`).
+    // The server may already have removed the character when `disconnect` disposes that world, so that
+    // disconnect doesn't save again. A later connection has a new world.
+    static var leftLayer:Dynamic;
     // The open character selection and the game's full, unsorted list.
     static var screen:Dynamic;
     static var allCharacters:Dynamic;
@@ -66,8 +87,10 @@ class CharacterPlus {
 
     static function main():Void {
         log("version " + Version.VERSION);
-        file = new CharacterFile(DATA_FILE);
+        file = new DataFile(DATA_FILE, CharacterData.fromJson, d -> d.toJson(), () -> new CharacterData());
         data = file.load(e -> log("can't read " + e + ". The file is kept unchanged, changes are not saved."));
+        snapshotFile = new DataFile(SNAPSHOT_FILE, Snapshots.fromJson, d -> d.toJson(), () -> new Snapshots());
+        snapshots = snapshotFile.load(e -> log("can't read " + e + ". The file is kept unchanged, stats are not saved."));
         settings = loadSettings();
         writeFormats();
         hlx.runtime.Bus.subscribe(CONFIG_CHANGED + MOD_NAME, _ -> {
@@ -291,13 +314,24 @@ class CharacterPlus {
         }
     }
 
-    // The character selection hotkey, checked on every game update.
+    // Every game update: checks the character selection hotkey and, while a character is played, follows
+    // its play time in memory. Nothing is written here.
     @:hlx.postfix(GameApp.update)
     static function afterGameUpdate(app:Dynamic, dt:Float, result:Void):Void {
         try {
             CharacterSelectKey.update(app, () -> settings);
         } catch (e:Dynamic) {
             Log.once("characterSelectKey", "character selection key: " + Std.string(e));
+        }
+
+        if (playing == null) {
+            return;
+        }
+
+        try {
+            reader.track(app);
+        } catch (e:Dynamic) {
+            Log.once("snapshot-update", "snapshot: " + Std.string(e));
         }
     }
 
@@ -322,6 +356,7 @@ class CharacterPlus {
             screen = null;
             allCharacters = null;
             createButton = null;
+            statsPanel = null;
             views = [];
         }
     }
@@ -376,6 +411,18 @@ class CharacterPlus {
         } catch (e:Dynamic) {
             log("number keys: " + Std.string(e));
         }
+
+        // Each rebuild removes the previous panel with the rest of the screen.
+        statsPanel = null;
+
+        if (settings.statsPanel) {
+            try {
+                statsPanel = StatsPanel.attach(instance, escape);
+                showStats(G.field(instance, "currentSelected"));
+            } catch (e:Dynamic) {
+                log("stats panel: " + Std.string(e));
+            }
+        }
     }
 
     // The right-click menu of a character.
@@ -400,6 +447,197 @@ class CharacterPlus {
             {label: "Move down", onClick: () -> move(id, 1)},
             subMenu("Move to", places),
         ]);
+    }
+
+    // Shows the saved stats of the account and the selected character in the panel.
+    static function showStats(heroInfo:Dynamic):Void {
+        if (statsPanel == null) {
+            return;
+        }
+
+        if (heroInfo == null) {
+            statsPanel.hide();
+            return;
+        }
+
+        var snapshot = snapshots.get(G.text(G.field(heroInfo, "heroID")));
+        // Only the characters still on the list count for the account.
+        var all = [for (id in allIds()) snapshots.get(id)];
+        var character = snapshot == null ? null : SnapshotText.card(snapshot, Sys.time(), craftJobs());
+        statsPanel.showCard(SnapshotText.account(all), character, statsShowAccount, bar -> {
+            var source = switch (bar.kind) {
+                case Achievements | Pets: SnapshotText.newest(all, bar.kind);
+                case _: snapshot;
+            }
+            showList(heroInfo, source, bar);
+        }, () -> {
+            statsShowAccount = !statsShowAccount;
+            showStats(heroInfo);
+        });
+    }
+
+    // The crafting jobs from the game data; none when it can't be read, then the card shows only the count.
+    static function craftJobs():Array<CraftJob> {
+        try {
+            return ProgressList.craftJobs();
+        } catch (e:Dynamic) {
+            Log.once("craft jobs", "stats panel jobs: " + Std.string(e));
+
+            return [];
+        }
+    }
+
+    // The full list of a progress bar, built from the game data with what `snapshot` marks done.
+    static function showList(heroInfo:Dynamic, snapshot:Null<Snapshot>, bar:StatsBar):Void {
+        try {
+            var done = snapshot == null ? null : SnapshotText.done(snapshot, bar.kind);
+            var groups = null;
+
+            if (done != null) {
+                var entries = switch (bar.kind) {
+                    case Zones: ProgressList.zones();
+                    case Masteries: ProgressList.masteries(ProgressList.classUnit(G.text(G.field(G.field(heroInfo, "header"), "kind"))));
+                    case Achievements | CharacterAchievements: ProgressList.achievements();
+                    case Pets: ProgressList.pets();
+                }
+                groups = SnapshotText.groups(entries, done);
+            }
+
+            statsPanel.showList(bar, groups, listMissingOnly, () -> showStats(heroInfo), () -> {
+                listMissingOnly = !listMissingOnly;
+                showList(heroInfo, snapshot, bar);
+            });
+        } catch (e:Dynamic) {
+            log("progress list: " + Std.string(e));
+        }
+    }
+
+    @:hlx.postfix(ui.win.CharacterSelectScreen.setCurrentCharacter)
+    static function afterSetCurrentCharacter(instance:Dynamic, heroInfo:Dynamic, result:Void):Void {
+        if (instance != screen) {
+            return;
+        }
+
+        try {
+            showStats(heroInfo);
+        } catch (e:Dynamic) {
+            log("stats panel: " + Std.string(e));
+        }
+    }
+
+    // The character the player logs in with. Snapshots are saved for it while it is played.
+    @:hlx.prefix(MenuApp.connectWithCharacter)
+    static function beforeConnect(instance:Dynamic, heroInfo:Dynamic):HlxPrefixControl {
+        try {
+            playing = G.text(G.field(heroInfo, "heroID"));
+            reader = new SnapshotReader();
+            errorSaved = false;
+            leftLayer = null;
+        } catch (e:Dynamic) {
+            playing = null;
+            log("character to snapshot: " + Std.string(e));
+        }
+
+        return Continue;
+    }
+
+    // A script error opens the game's error window, whose Exit button ends the game without a disconnect.
+    // The snapshot is saved before that window opens.
+    @:hlx.prefix(hxd.System.reportError)
+    static function beforeReportError(error:Dynamic):HlxPrefixControl {
+        if (playing == null || errorSaved) {
+            return Continue;
+        }
+
+        errorSaved = true;
+
+        try {
+            snapshot(G.staticCall("GameApp", "get", []), "game error");
+        } catch (e:Dynamic) {
+            log("snapshot on game error: " + Std.string(e));
+        }
+
+        return Continue;
+    }
+
+    // Log out, character switch, the Escape menu's Quit and a lost connection. The game asks the server to
+    // disconnect (`Player.askDisconnect`) before its own `disconnect`, so the snapshot is taken here.
+    @:hlx.prefix(GameApp.leaveGame)
+    static function beforeLeaveGame(app:Dynamic, errorMessage:Dynamic):HlxPrefixControl {
+        snapshotBeforeLeaving(app, "leaving");
+
+        return Continue;
+    }
+
+    // A server switch (zone change, rift): the server sent the new server (`Player.sendConnectInfo`) and
+    // the game connects there; the character plays on. The first connection has no character yet.
+    @:hlx.prefix(GameApp.connectTo)
+    static function beforeConnectTo(app:Dynamic, connectionInfo:Dynamic):HlxPrefixControl {
+        snapshotBeforeLeaving(app, "server switch");
+
+        return Continue;
+    }
+
+    // Every other end of a connection: closing the window (`onQuit`), a kick, a lobby invite. It runs before
+    // the world is disposed. `playing` stays set: after a server switch the character plays on.
+    @:hlx.prefix(GameApp.disconnect)
+    static function beforeDisconnect(app:Dynamic):HlxPrefixControl {
+        if (leftLayer != null && G.field(app, "layer") == leftLayer) {
+            leftLayer = null;
+
+            return Continue;
+        }
+
+        snapshot(app, "disconnect");
+
+        return Continue;
+    }
+
+    static function snapshotBeforeLeaving(app:Dynamic, reason:String):Void {
+        if (snapshot(app, reason)) {
+            leftLayer = G.field(app, "layer");
+        }
+    }
+
+    // Saves a snapshot of the played character if the game has one loaded. True when it was taken.
+    static function snapshot(app:Dynamic, reason:String):Bool {
+        if (playing == null) {
+            return false;
+        }
+
+        try {
+            var skip = SnapshotReader.notReady(app);
+
+            if (skip != null) {
+                log("snapshot on " + reason + " skipped: " + skip);
+
+                return false;
+            }
+
+            saveSnapshot(app);
+            log("snapshot on " + reason + " saved");
+
+            return true;
+        } catch (e:Dynamic) {
+            log("snapshot on " + reason + ": " + Std.string(e));
+        }
+
+        return false;
+    }
+
+    static function saveSnapshot(app:Dynamic):Void {
+        var errors = [];
+        snapshots.set(playing, reader.read(app, errors));
+
+        for (e in errors) {
+            Log.once("snapshot " + e.split(":")[0], "snapshot " + e);
+        }
+
+        try {
+            snapshotFile.save(snapshots);
+        } catch (e:Dynamic) {
+            Log.once("snapshot-save", "snapshot not saved: " + Std.string(e));
+        }
     }
 
     // The menu of the header's sort button.

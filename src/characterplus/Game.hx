@@ -150,7 +150,7 @@ class Game {
         return HlxRuntime.constructInstanceByName(t, args.length, args);
     }
 
-    /// Elements of a game array (`hl.types.ArrayObj`, `ArrayDyn`) or of a list that holds one in `array`.
+    /// Elements of a game array (`hl.types.ArrayObj`, `ArrayDyn`, `ArrayBytes_*`) or of a list that holds one in `array`.
     public static function elements(array:Dynamic):Array<Dynamic> {
         if (array == null) {
             return [];
@@ -158,7 +158,7 @@ class Game {
 
         var type = typeName(array);
 
-        if (type != "hl.types.ArrayObj" && type != "hl.types.ArrayDyn") {
+        if (type != "hl.types.ArrayObj" && type != "hl.types.ArrayDyn" && !StringTools.startsWith(type, "hl.types.ArrayBytes")) {
             return elements(field(array, "array"));
         }
 

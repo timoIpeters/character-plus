@@ -1,0 +1,201 @@
+package characterplus;
+
+import characterplus.SnapshotText;
+import characterplus.Game as G;
+
+/// The entries the game counts for each progress bar, from the game data, in its order. The snapshot reader
+/// counts with them and the stats card lists them, so both agree.
+class ProgressList {
+    /// Sub-locations of the released game (`Progress.discoverZone` only records type 2), under their location.
+    public static function zones():Array<ProgressEntry> {
+        var all = sheet("zone");
+        var byId = [for (z in all) G.text(G.field(z, "id")) => z];
+
+        return [
+            for (z in all)
+                if (G.integer(G.field(z, "type")) == DataRules.SUB_LOCATION
+                    && released(z, byId)) entry(z, name(byId.get(G.text(G.field(z, "parent")))))
+        ];
+    }
+
+    /// Achievements as the game's achievement window lists them: type `Achievement` with a category, of the
+    /// ones `Progress.checkAchievementAvailable` accepts, under their category's name. Names are filled in as the
+    /// game shows them (`HText.achievement`: `::target::`, `::targetValue::`). Tiers of a chain (`parent`) have
+    /// no name of their own: they take the chain's and, where names repeat, their target, e.g.
+    /// "Money Time (5,000)".
+    public static function achievements():Array<ProgressEntry> {
+        var all = sheet("ach");
+        var byId = [for (a in all) G.text(G.field(a, "id")) => a];
+        var list = [];
+        var targets = new Map<String, Null<Int>>();
+
+        for (a in all) {
+            var category = byId.get(G.text(G.field(a, "category")));
+
+            if (G.integer(G.field(a, "type")) == DataRules.ACHIEVEMENT_TYPE
+                && category != null
+                && G.staticCall("st.player.Progress", "checkAchievementAvailable", [a]) == true) {
+                var id = G.text(G.field(a, "id"));
+                list.push({id: id, name: achievementName(a, byId), group: G.text(G.field(category, "name"))});
+                targets.set(id, target(a));
+            }
+        }
+
+        var counts = new Map<String, Int>();
+
+        for (e in list) {
+            var key = e.group + "\n" + e.name;
+            counts.set(key, (counts.exists(key) ? counts.get(key) : 0) + 1);
+        }
+
+        for (e in list) {
+            var t = targets.get(e.id);
+
+            if (counts.get(e.group + "\n" + e.name) > 1 && t != null) {
+                e.name += " (" + SnapshotText.number(t) + ")";
+            }
+        }
+
+        return list;
+    }
+
+    // The achievement's name as the game shows it, else its chain's, else its description, else its id.
+    static function achievementName(a:Dynamic, byId:Map<String, Dynamic>):String {
+        var name = achievementText(a, "Name");
+        var link = a;
+
+        while (name == "" && link != null) {
+            link = byId.get(G.text(G.field(link, "parent")));
+            name = link == null ? "" : achievementText(link, "Name");
+        }
+
+        if (name == "") {
+            name = achievementText(a, "Desc");
+        }
+
+        return name == "" ? G.text(G.field(a, "id")) : name;
+    }
+
+    // `HText.achievement` with an `ETextKind`; the raw data text when the game can't format it.
+    static function achievementText(a:Dynamic, kind:String):String {
+        try {
+            return G.text(G.staticCall("HText", "achievement", [a, G.enumValue("ETextKind", kind)]));
+        } catch (e:Dynamic) {
+            Log.once("achievement text", "achievement names unformatted: " + Std.string(e));
+
+            return G.text(G.field(a, kind == "Name" ? "name" : "desc"));
+        }
+    }
+
+    // The value of the achievement's first objective, e.g. 5000 gold.
+    static function target(a:Dynamic):Null<Int> {
+        var objectives = G.elements(G.field(a, "objectives"));
+        var v:Dynamic = objectives.length == 0 ? null : G.field(G.field(objectives[0], "value"), "v");
+
+        return Std.isOfType(v, Int) ? v : null;
+    }
+
+    /// Pets as the collection window lists them: critters without the `NoCollection` flag that have an icon,
+    /// by name.
+    public static function pets():Array<ProgressEntry> {
+        var list = [
+            for (u in sheet("unit"))
+                if (G.text(G.field(u, "type")) == DataRules.PET_TYPE
+                    && G.integer(G.field(u, "flags")) & (1 << DataRules.NO_COLLECTION_BIT) == 0 && G.field(u, "gfx") != null) entry(u, "")
+        ];
+        list.sort((a, b) -> a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+
+        return list;
+    }
+
+    /// Masteries of a class's skills (`unit.skills`, the class's unit data), under their skill's name.
+    public static function masteries(unit:Dynamic):Array<ProgressEntry> {
+        var skills = G.field(G.staticField("Data", "skill"), "byId");
+        var list = [];
+
+        for (s in G.elements(G.field(unit, "skills"))) {
+            var skill = G.call("haxe.ds.StringMap", "get", skills, [G.text(G.field(s, "skill"))]);
+
+            for (m in G.elements(G.field(skill, "mastery"))) {
+                var title = G.field(G.field(m, "text"), "name");
+                var id = G.text(G.field(m, "id"));
+                list.push({id: id, name: Std.isOfType(title, String) ? title : id, group: name(skill)});
+            }
+        }
+
+        return list;
+    }
+
+    /// Crafting jobs (the jobs with recipes) in the game data's order, named by `texts.v`, e.g. "Jeweler".
+    public static function craftJobs():Array<CraftJob> {
+        // Every job with recipes, with the levels of its level-up recipes (those with a cost).
+        var levelUps = new Map<String, Array<Int>>();
+
+        for (recipe in sheet("craft")) {
+            var job = G.text(G.field(recipe, "job"));
+
+            if (!levelUps.exists(job)) {
+                levelUps.set(job, []);
+            }
+
+            if (G.integer(G.field(recipe, "cost")) > 0) {
+                levelUps.get(job).push(G.integer(G.field(recipe, "level")));
+            }
+        }
+
+        var list:Array<CraftJob> = [];
+
+        for (j in sheet("job")) {
+            var id = G.text(G.field(j, "id"));
+            var title = G.field(G.field(j, "texts"), "v");
+
+            if (levelUps.exists(id)) {
+                list.push({
+                    id: id,
+                    name: Std.isOfType(title, String) && title != "" ? title : id,
+                    maxLevel: SnapshotText.maxJobLevel(levelUps.get(id)),
+                });
+            }
+        }
+
+        return list;
+    }
+
+    /// The class's unit data by its id (`header.kind`), e.g. `Warrior`.
+    public static function classUnit(kind:String):Dynamic {
+        return G.call("haxe.ds.StringMap", "get", G.field(G.staticField("Data", "unit"), "byId"), [kind]);
+    }
+
+    static function entry(line:Dynamic, group:String):ProgressEntry {
+        return {id: G.text(G.field(line, "id")), name: name(line), group: group};
+    }
+
+    // A data line's name (`texts.name`), its id when it has none.
+    static function name(line:Dynamic):String {
+        var n = G.field(G.field(line, "texts"), "name");
+
+        return Std.isOfType(n, String) && n != "" ? n : G.text(G.field(line, "id"));
+    }
+
+    static function sheet(name:String):Array<Dynamic> {
+        return G.elements(G.field(G.staticField("Data", name), "all"));
+    }
+
+    // Whether a zone is in the released game: `releaseAllowed`, which applies to the zone's children, set
+    // on it or on the closest parent that has it.
+    static function released(zone:Dynamic, byId:Map<String, Dynamic>):Bool {
+        var z = zone;
+
+        while (z != null) {
+            var allowed:Dynamic = G.field(G.field(z, "props"), "releaseAllowed");
+
+            if (allowed != null) {
+                return allowed == true;
+            }
+
+            z = byId.get(G.text(G.field(z, "parent")));
+        }
+
+        return false;
+    }
+}

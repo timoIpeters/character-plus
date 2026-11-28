@@ -1,0 +1,540 @@
+package characterplus;
+
+import characterplus.SnapshotText;
+import characterplus.Game as G;
+
+// A list row, its status text and the dot and color that text shows when the row isn't marked as copied.
+private typedef CopiedRow = {row:Dynamic, mark:Dynamic, dot:String, color:Int};
+
+/// The saved stats of the selected character, as a card on the right of the character selection: the play
+/// time, then sections for currencies (icons), progress bars, account-wide progress and a few counters. It mirrors the game's character list:
+/// class `mainPanel` gives it the window background, padding, top margin and header; inline styles move it
+/// to the right edge. Its rows are plain flows without CSS classes, so the game's CSS leaves them alone.
+class StatsPanel {
+    // The character list's distance from the screen edge (`character-select-screen .mainPanel`).
+    static inline var MARGIN_RIGHT = 50;
+    static inline var WIDTH = 340;
+    // Inside the window background's padding.
+    static inline var CONTENT_WIDTH = 304;
+    static inline var LABEL_WIDTH = 124;
+    static inline var BAR_WIDTH = 164;
+    static inline var BAR_HEIGHT = 16;
+    static inline var CURRENCY_WIDTH = 76;
+    static inline var TOP_PADDING = 8;
+    static inline var SECTION_GAP = 12;
+    static inline var LINE_GAP = 8;
+    // `@color-ui-dark-2` and `@color-ui-dark-4`, the game's text colors on its light window background.
+    static inline var TEXT_COLOR = 0x4B433E;
+    static inline var MUTED_COLOR = 0x7D6B5E;
+    static inline var BAR_COLOR = 0xB5893E;
+    // Missing list entries: lighter than the muted color and in the game's italic (`.flavor-font`).
+    static inline var MISSING_COLOR = 0xA39185;
+    static inline var MISSING_FONT = "flavor-font";
+    static inline var LIST_HINT = "Click to see the list.";
+    // The "›" after a bar and the back button of a list, sized like the sort button.
+    static inline var MORE_GAP = 8;
+    static inline var BACK_SIZE = 18;
+    static inline var BACK_GAP = 8;
+    static inline var NO_LIST = "Log out once with this character to see the list.";
+    static inline var NOTHING_MISSING = "Nothing missing.";
+    static inline var NOT_LEARNT = "Not learnt";
+    // A copied list row: a band in the bar color and "Copied" instead of its dot, shown for `COPIED_SECONDS`,
+    // then faded out. The tooltip names what was copied.
+    static inline var COPIED_TIP = "Copied: ";
+    static inline var COPIED_MARK = "Copied";
+    static inline var COPIED_ALPHA = 0.3;
+    static inline var COPIED_SECONDS = 0.5;
+    static inline var COPIED_FADE_OUT = 0.4;
+    // The filter switch of a list: two chips in the band color, the active one darker.
+    static inline var CHIP_GAP = 2;
+    static inline var CHIP_PADDING_X = 8;
+    static inline var CHIP_PADDING_Y = 2;
+    static inline var CHIP_ACTIVE_ALPHA = 0.45;
+    // The full list scrolls inside this height, as the character list does in its 400 px.
+    static inline var LIST_HEIGHT = 420;
+    // Room for the list's scrollbar; the title row and the list's rows are this much narrower.
+    static inline var SCROLLBAR_WIDTH = 16;
+    static inline var LIST_ROW_WIDTH = CONTENT_WIDTH - SCROLLBAR_WIDTH;
+    static inline var GROUP_GAP = 14;
+    static inline var ENTRY_GAP = 4;
+    static inline var ENTRY_INDENT = 14;
+    // The light band behind a list heading.
+    static inline var BAND_ALPHA = 0.18;
+    static inline var BAND_PADDING_X = 6;
+    static inline var BAND_PADDING_Y = 3;
+    static inline var DIVIDER_ALPHA = 0.35;
+    // The game's font classes (`UI/Style/font.less`): the serif of window titles, its sans-serif sizes.
+    static inline var HEADING_FONT = "subtitle-font";
+    static inline var LARGE_FONT = "sans-semibold-16";
+    static inline var SMALL_FONT = "sans-14";
+
+    final panel:Dynamic;
+    final content:Dynamic;
+    final escape:String->String;
+    var copied:Null<CopiedRow> = null;
+    // Numbers the copies, so the fade of an earlier copy stops when the row is copied again.
+    var copies = 0;
+
+    function new(panel:Dynamic, content:Dynamic, escape:String->String) {
+        this.panel = panel;
+        this.content = content;
+        this.escape = escape;
+    }
+
+    /// Adds the card to `screen`, empty. Each rebuild of the screen needs a new one. `escape` makes plain text
+    /// safe for `ui.comp.FmtText` markup.
+    public static function attach(screen:Dynamic, escape:String->String):StatsPanel {
+        var panel = G.component("flow", screen, [], "mainPanel", "characterPlusStats");
+        // Inline styles win over the class's `align: top left`, `margin-left: 50` and `width: 420` whenever
+        // the game re-applies its CSS (hover, focus), so the screen's stack layout keeps the card on the right.
+        var dom = G.field(panel, "dom");
+        var align:Dynamic = {h: G.enumValue("h2d.FlowAlign", "Right"), v: G.enumValue("h2d.FlowAlign", "Top")};
+        G.call("domkit.Properties", "initStyle", dom, ["align", align]);
+        G.call("domkit.Properties", "initStyle", dom, ["margin-left", 0]);
+        G.call("domkit.Properties", "initStyle", dom, ["margin-right", MARGIN_RIGHT]);
+        G.call("domkit.Properties", "initStyle", dom, ["width", WIDTH]);
+        G.component("window-header", panel, ["Stats"]);
+
+        var content = flow(panel, "Vertical", SECTION_GAP);
+        // The header hangs into the panel's top padding; the first heading needs room below it.
+        G.call("h2d.Flow", "set_paddingTop", content, [TOP_PADDING]);
+
+        return new StatsPanel(panel, content, escape);
+    }
+
+    /// Shows the Account/Character tabs and the chosen part; `character` is null without stats. The inactive
+    /// tab calls `onToggle`, a progress bar calls `onOpen`.
+    public function showCard(account:StatsCard, character:Null<StatsCard>, showAccount:Bool, onOpen:StatsBar->Void, onToggle:Void->Void):Void {
+        clear();
+
+        var tabs = flow(content, "Horizontal", CHIP_GAP);
+        chip(tabs, "Account", showAccount, onToggle);
+        chip(tabs, "Character", !showAccount, onToggle);
+
+        if (showAccount) {
+            fill(account, onOpen);
+        } else if (character == null) {
+            text(content, escape(SnapshotText.NO_STATS), TEXT_COLOR, SMALL_FONT);
+        } else {
+            fill(character, onOpen);
+        }
+    }
+
+    // Time, currencies, progress bars and activity rows, each section with its heading.
+    function fill(card:StatsCard, onOpen:StatsBar->Void):Void {
+        var time = section("Time", false);
+
+        if (card.characters != null) {
+            row(time, "Characters with stats", card.characters);
+        }
+
+        if (card.played != null) {
+            row(time, "Play time", card.played);
+        }
+
+        if (card.onLevel != null) {
+            row(time, "On this level", card.onLevel);
+        }
+
+        if (card.lastPlayed != null) {
+            row(time, "Last played", card.lastPlayed);
+        }
+
+        if (card.currencies.length > 0) {
+            currencies(section("Currencies"), card.currencies);
+        }
+
+        if (card.bars.length > 0) {
+            bars(section("Progress"), card.bars, onOpen);
+        }
+
+        // A job not learnt yet looks like a missing list entry.
+        if (card.jobsLearnt != null) {
+            var jobs = section("Jobs");
+            row(jobs, "Learnt", card.jobsLearnt);
+
+            for (j in card.jobs) {
+                if (j.level == null) {
+                    row(jobs, j.name, NOT_LEARNT, MISSING_COLOR, MISSING_FONT);
+                } else {
+                    row(jobs, j.name, j.level);
+                }
+            }
+        }
+
+        if (card.rows.length > 0) {
+            var rows = section("Activity");
+
+            for (r in card.rows) {
+                row(rows, r.label, r.value);
+            }
+        }
+    }
+
+    /// Shows a full progress list instead of the card: the back button, the bar's title with its count and a
+    /// button that switches between all entries and the missing ones (`missingOnly`, flipped by `onToggle`),
+    /// then the entries under their headings in a scrolling list. `groups` is null when the snapshot was saved
+    /// before the mod kept what is done.
+    public function showList(bar:StatsBar, groups:Null<Array<ProgressGroup>>, missingOnly:Bool, onBack:Void->Void, onToggle:Void->Void):Void {
+        clear();
+
+        // The game's back button (`WindowHeaderBanner.setBackButton`: a `button-icon` with the `Back` icon) and
+        // the bar's title.
+        var title = flow(content, "Horizontal", BACK_GAP);
+        G.call("h2d.Flow", "set_verticalAlign", title, [G.enumValue("h2d.FlowAlign", "Middle")]);
+        var back = G.component("button-icon", title, ["Back"]);
+        var backDom = G.field(back, "dom");
+
+        for (property in ["width", "min-width", "max-width", "height", "min-height", "max-height"]) {
+            G.call("domkit.Properties", "initStyle", backDom, [property, BACK_SIZE]);
+        }
+
+        G.call("ui.UIElement", "set_onClick", back, [onBack]);
+        text(title, escape(bar.label), MUTED_COLOR, HEADING_FONT);
+
+        // Below the title, so a long title never runs into them: the filter on the left, the count on the right,
+        // in the column of the group counts below (the row is as wide as the list's rows, left of the
+        // scrollbar). In "Missing" mode the count reads like theirs, "N missing".
+        var status = flow(content, "Stack");
+        G.call("h2d.Flow", "set_minWidth", status, [LIST_ROW_WIDTH]);
+        // The group counts and dots sit inside the band's padding; so does this count.
+        G.call("h2d.Flow", "set_paddingRight", status, [BAND_PADDING_X]);
+        var countText = missingOnly ? SnapshotText.number(bar.total - bar.value) + " missing" : SnapshotText.number(bar.value)
+            + "/"
+            + SnapshotText.number(bar.total);
+        var count = text(status, escape(countText), TEXT_COLOR, SMALL_FONT);
+        var countProps = G.call("h2d.Flow", "getProperties", status, [count]);
+        G.set(countProps, "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
+        G.set(countProps, "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
+
+        if (groups == null) {
+            text(content, escape(NO_LIST), TEXT_COLOR, SMALL_FONT);
+            return;
+        }
+
+        // A switch of two chips, "All" and "Missing", in the light band of the list headings; the active one
+        // darker with dark text. Clicking the other one switches.
+        var filter = flow(status, "Horizontal", CHIP_GAP);
+        chip(filter, "All", !missingOnly, onToggle);
+        chip(filter, "Missing", missingOnly, onToggle);
+        G.set(G.call("h2d.Flow", "getProperties", status, [filter]), "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
+
+        var shown = missingOnly ? SnapshotText.missing(groups) : groups;
+
+        // The character list's scrolling (`character-select-screen .characters`, with the game's scrollbar);
+        // inline styles replace its width, height and margins. Its spacing doesn't matter with one child.
+        var scroll = G.component("flow", content, [], "characters window-scrollable");
+        var dom = G.field(scroll, "dom");
+        G.call("domkit.Properties", "initStyle", dom, ["min-width", CONTENT_WIDTH]);
+        G.call("domkit.Properties", "initStyle", dom, ["height", LIST_HEIGHT]);
+
+        for (side in ["margin-left", "margin-right", "margin-top", "margin-bottom"]) {
+            G.call("domkit.Properties", "initStyle", dom, [side, 0]);
+        }
+
+        var list = flow(scroll, "Vertical", GROUP_GAP);
+        G.call("h2d.Flow", "set_minWidth", list, [LIST_ROW_WIDTH]);
+
+        if (shown.length == 0) {
+            text(list, escape(NOTHING_MISSING), TEXT_COLOR, SMALL_FONT);
+        }
+
+        for (group in shown) {
+            var block = flow(list, "Vertical", ENTRY_GAP);
+
+            if (group.title != "") {
+                // A heading on a light band, so it stands apart from its entries. Game names keep their
+                // `[ref]`s, which the game resolves (e.g. a region's name).
+                var heading = flow(block, "Stack");
+                G.call("h2d.Flow", "set_minWidth", heading, [LIST_ROW_WIDTH]);
+                G.call("h2d.Flow", "set_backgroundTile", heading, [G.staticCall("h2d.Tile", "fromColor", [MUTED_COLOR, 1, 1, BAND_ALPHA])]);
+                pad(heading, BAND_PADDING_X, BAND_PADDING_Y);
+                text(heading, gameText(group.title), TEXT_COLOR, HEADING_FONT);
+                var got = Lambda.count(group.entries, e -> e.done);
+                var count = missingOnly ? group.entries.length + " missing" : got + "/" + group.entries.length;
+                right(heading, text(heading, escape(count), TEXT_COLOR, SMALL_FONT));
+            }
+
+            // The name indented under its heading, the status on the right: a dot in the bar color when done;
+            // when missing a hollow dot, the name lighter and in the game's italic. A click copies the name.
+            for (e in group.entries) {
+                var row = element(block, "Stack", 0);
+                G.call("h2d.Flow", "set_minWidth", row, [LIST_ROW_WIDTH]);
+                pad(row, BAND_PADDING_X, 0);
+                G.call("h2d.Flow", "set_paddingLeft", row, [ENTRY_INDENT]);
+                text(row, gameText(e.name), e.done ? TEXT_COLOR : MISSING_COLOR, e.done ? SMALL_FONT : MISSING_FONT);
+                var dot = e.done ? "●" : "○";
+                var color = e.done ? BAR_COLOR : MISSING_COLOR;
+                var mark = text(row, dot, color, SMALL_FONT);
+                right(row, mark);
+                var state = {row: row, mark: mark, dot: dot, color: color};
+                G.call("ui.UIElement", "set_onClick", row, [() -> copyName(state, e.name)]);
+            }
+        }
+    }
+
+    // Copies the entry's name as the game shows it (`formatTextToFmt` resolves `[ref]`s), marks the row and
+    // shows a tooltip, as the friend list does for a copied invite code (`SocialUI.copyInviteCode`).
+    function copyName(state:CopiedRow, name:String):Void {
+        var row = state.row;
+
+        try {
+            var text = SnapshotText.plain(G.text(G.staticCall("ui.BaseUI", "formatTextToFmt", [name, null])));
+            G.staticCall("hxd.System", "setClipboardText", [text]);
+
+            unmark();
+            copied = state;
+            G.call("h2d.Flow", "set_backgroundTile", row, [G.staticCall("h2d.Tile", "fromColor", [BAR_COLOR, 1, 1, COPIED_ALPHA])]);
+            setText(state.mark, COPIED_MARK, TEXT_COLOR);
+            // `set_backgroundTile` creates the band as the flow's `background` object.
+            var band = G.field(row, "background");
+            // `waitUntil` runs the function every frame until it returns true.
+            copies++;
+            var copy = copies;
+            var start = haxe.Timer.stamp();
+            G.call("ui.UIElement", "waitUntil", row, [
+                (_:Float) -> {
+                    if (copy != copies) {
+                        return true;
+                    }
+
+                    var t = haxe.Timer.stamp() - start;
+
+                    if (t >= COPIED_SECONDS + COPIED_FADE_OUT) {
+                        unmark();
+
+                        return true;
+                    }
+
+                    var alpha = SnapshotText.fade(t, COPIED_SECONDS, COPIED_FADE_OUT);
+                    G.set(band, "alpha", alpha);
+                    G.set(state.mark, "alpha", alpha);
+
+                    return false;
+                }
+            ]);
+
+            var tip = G.create("ui.SimpleTip", [escape(COPIED_TIP + text), null, null]);
+            var anchor = G.call("ui.UIElement", "getTipAnchor", row);
+            G.call("ui.BaseUI", "setTip", G.staticField("ui.BaseUI", "current"), [tip, anchor, G.field(row, "tipPosition"), null]);
+        } catch (e:Dynamic) {
+            Log.once("copy name", "stats panel copy name: " + Std.string(e));
+        }
+    }
+
+    // Removes the band and puts the dot back.
+    function unmark():Void {
+        if (copied != null) {
+            G.call("h2d.Flow", "set_backgroundTile", copied.row, [null]);
+            setText(copied.mark, copied.dot, copied.color);
+            G.set(copied.mark, "alpha", 1.0);
+            copied = null;
+        }
+    }
+
+    // One chip of the list's filter switch; clicking an inactive one calls `onSwitch`.
+    function chip(parent:Dynamic, label:String, active:Bool, onSwitch:Void->Void):Void {
+        var c = element(parent, "Horizontal", 0);
+        G.call("h2d.Flow", "set_backgroundTile", c, [G.staticCall("h2d.Tile", "fromColor", [MUTED_COLOR, 1, 1, active ? CHIP_ACTIVE_ALPHA : BAND_ALPHA])]);
+        pad(c, CHIP_PADDING_X, CHIP_PADDING_Y);
+        text(c, escape(label), active ? TEXT_COLOR : MUTED_COLOR, SMALL_FONT);
+
+        if (!active) {
+            G.call("ui.UIElement", "set_onClick", c, [onSwitch]);
+        }
+    }
+
+    // Left and right padding `x`, top and bottom padding `y`.
+    static function pad(f:Dynamic, x:Int, y:Int):Void {
+        G.call("h2d.Flow", "set_paddingLeft", f, [x]);
+        G.call("h2d.Flow", "set_paddingRight", f, [x]);
+        G.call("h2d.Flow", "set_paddingTop", f, [y]);
+        G.call("h2d.Flow", "set_paddingBottom", f, [y]);
+    }
+
+    /// Hides the card, e.g. while no character is selected.
+    public function hide():Void {
+        G.call("h2d.Object", "set_visible", panel, [false]);
+    }
+
+    function clear():Void {
+        copied = null;
+        G.call("h2d.Flow", "removeChildren", content);
+        G.call("h2d.Object", "set_visible", panel, [true]);
+    }
+
+    // A label with its value on the right.
+    function row(parent:Dynamic, label:String, value:String, valueColor = TEXT_COLOR, valueFont = SMALL_FONT):Void {
+        var line = flow(parent, "Stack");
+        G.call("h2d.Flow", "set_minWidth", line, [CONTENT_WIDTH]);
+        text(line, escape(label), TEXT_COLOR, SMALL_FONT);
+        var right = text(line, escape(value), valueColor, valueFont);
+        G.set(G.call("h2d.Flow", "getProperties", line, [right]), "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
+    }
+
+    // A thin line (unless it is the first section), a heading in the serif of window titles and the flow
+    // for the section's lines.
+    function section(title:String, divided = true):Dynamic {
+        if (divided) {
+            divider();
+        }
+
+        var lines = flow(content, "Vertical", LINE_GAP);
+        text(lines, escape(title), MUTED_COLOR, HEADING_FONT);
+
+        return lines;
+    }
+
+    function divider():Void {
+        var divider = flow(content, "Horizontal");
+        G.call("h2d.Flow", "set_minWidth", divider, [CONTENT_WIDTH]);
+        G.call("h2d.Flow", "set_minHeight", divider, [1]);
+        G.call("h2d.Flow", "set_maxWidth", divider, [CONTENT_WIDTH]);
+        G.call("h2d.Flow", "set_backgroundTile", divider, [G.staticCall("h2d.Tile", "fromColor", [MUTED_COLOR, 1, 1, DIVIDER_ALPHA])]);
+    }
+
+    // One wrapping row of currencies, as the game's currency bar: the item's icon (`BaseUI.loadTextIcon`,
+    // `/item/<id>`) with its amount; hovering shows the game's tooltip of the item with earned and spent.
+    function currencies(parent:Dynamic, list:Array<StatsCurrency>):Void {
+        var row = flow(parent, "Horizontal", 0);
+        G.call("h2d.Flow", "set_multiline", row, [true]);
+        G.call("h2d.Flow", "set_maxWidth", row, [CONTENT_WIDTH]);
+        G.call("h2d.Flow", "set_verticalSpacing", row, [LINE_GAP]);
+
+        for (c in list) {
+            var cell = element(row, "Horizontal", 0);
+            G.call("h2d.Flow", "set_minWidth", cell, [CURRENCY_WIDTH]);
+            text(cell, '<img src="/item/' + escape(c.id) + '"/> ' + escape(c.amount), TEXT_COLOR, LARGE_FONT);
+
+            currencyTip(cell, c.id, c.tip);
+        }
+    }
+
+    // A label and the game's progress bar (`base-gauge`), which writes "value/total" into the bar.
+    function bars(parent:Dynamic, list:Array<StatsBar>, onOpen:StatsBar->Void):Void {
+        var group = flow(parent, "Vertical", LINE_GAP);
+
+        for (b in list) {
+            // The whole row opens the list, and "›" at its end shows it leads somewhere; hovering explains
+            // what the bar counts.
+            var line = element(group, "Horizontal", 0);
+            G.call("h2d.Flow", "set_verticalAlign", line, [G.enumValue("h2d.FlowAlign", "Middle")]);
+            tip(line, b.label, [b.help, LIST_HINT]);
+            G.call("ui.UIElement", "set_onClick", line, [() -> onOpen(b)]);
+            var label = flow(line, "Horizontal", 0);
+            G.call("h2d.Flow", "set_minWidth", label, [LABEL_WIDTH]);
+            text(label, escape(b.label), TEXT_COLOR, SMALL_FONT);
+            var gauge = G.component("base-gauge", line, []);
+            var dom = G.field(gauge, "dom");
+            G.call("domkit.Properties", "initStyle", dom, ["bar-width", BAR_WIDTH]);
+            G.call("domkit.Properties", "initStyle", dom, ["bar-height", BAR_HEIGHT]);
+            G.call("domkit.Properties", "initStyle", dom, ["color", BAR_COLOR]);
+            G.call("ui.comp.BaseGauge", "set_max", gauge, [(b.total : Float)]);
+            G.call("ui.comp.BaseGauge", "set_value", gauge, [(b.value : Float)]);
+            var more = flow(line, "Horizontal", 0);
+            G.call("h2d.Flow", "set_paddingLeft", more, [MORE_GAP]);
+            text(more, "›", MUTED_COLOR, LARGE_FONT);
+        }
+    }
+
+    // Puts `child` at the right edge of the stack flow `row`.
+    static function right(row:Dynamic, child:Dynamic):Void {
+        G.set(G.call("h2d.Flow", "getProperties", row, [child]), "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
+    }
+
+    // Game data text for `ui.comp.FmtText` as the game passes it: its tags (`<activity>…</activity>`) and
+    // `[ref]`s are markup the text resolves, as in the game's own windows.
+    static function gameText(s:String):String {
+        return s;
+    }
+
+    // A game `text` with one of the game's font classes.
+    function text(parent:Dynamic, markup:String, color:Int, font:String):Dynamic {
+        var t = G.component("text", parent, [""], font);
+        setText(t, markup, color);
+
+        return t;
+    }
+
+    function setText(t:Dynamic, markup:String, color:Int):Void {
+        G.call("h2d.Text", "set_textColor", t, [color]);
+        G.call(G.typeName(t), "set_text", t, [markup]);
+    }
+
+    function tip(element:Dynamic, title:String, lines:Array<String>):Void {
+        G.call("ui.UIElement", "setDefaultTip", element, [escape(title), [for (l in lines) escape(l)].join("<br/>")]);
+    }
+
+    // The item's name from the game data, its id when it has none.
+    // The game's item tooltip, as the inventory's currency tab shows it (`CurrencyListItem`: `new TipItem(item,
+    // null, null, null)`), with `extra` at the end of its body (`tip-body`, whose CSS colors the text). The
+    // tooltip is built when the mouse comes over the cell; its content exists once it is constructed.
+    function currencyTip(cell:Dynamic, id:String, extra:Array<String>):Void {
+        var item = G.call("haxe.ds.StringMap", "get", G.field(G.staticField("Data", "item"), "byId"), [id]);
+
+        if (item == null) {
+            return;
+        }
+
+        var markup = [for (l in extra) escape(l)].join("<br/>");
+        G.call("ui.UIElement", "set_getTip", cell, [
+            () -> {
+                // This runs in the game's tooltip code; `showTipInternal` shows nothing for null.
+                try {
+                    var tip = G.create("ui.TipItem", [item, null, null, null]);
+
+                    if (markup != "") {
+                        var body = findByClass(tip, "tip-body");
+                        G.component("text", body != null ? body : tip, [markup]);
+                    }
+
+                    return tip;
+                } catch (e:Dynamic) {
+                    Log.once("currency tip", "stats panel currency tooltip: " + Std.string(e));
+
+                    return null;
+                }
+            }
+        ]);
+    }
+
+    // The first object below `root` whose domkit node has `className`.
+    static function findByClass(root:Dynamic, className:String):Dynamic {
+        for (child in G.elements(G.field(root, "children"))) {
+            var dom = G.field(child, "dom");
+
+            if (dom != null && G.call("domkit.Properties", "hasClass", dom, [className]) == true) {
+                return child;
+            }
+
+            var found = findByClass(child, className);
+
+            if (found != null) {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    // A `ui.UIElement`, a flow that can have a tooltip.
+    static function element(parent:Dynamic, layout:String, spacing:Int):Dynamic {
+        return arrange(G.component("element", parent, []), layout, spacing);
+    }
+
+    static function flow(parent:Dynamic, layout:String, spacing:Int = 0):Dynamic {
+        return arrange(G.component("flow", parent, []), layout, spacing);
+    }
+
+    static function arrange(f:Dynamic, layout:String, spacing:Int):Dynamic {
+        G.call("h2d.Flow", "set_layout", f, [G.enumValue("h2d.FlowLayout", layout)]);
+
+        if (layout == "Vertical") {
+            G.call("h2d.Flow", "set_verticalSpacing", f, [spacing]);
+        } else if (layout == "Horizontal") {
+            G.call("h2d.Flow", "set_horizontalSpacing", f, [spacing]);
+        }
+
+        return f;
+    }
+}

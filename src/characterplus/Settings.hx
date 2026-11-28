@@ -5,7 +5,9 @@ import characterplus.BadgeTheme;
 
 /// The mod's options, stored as JSON by Better Mod Settings. Keys missing from the file keep their default.
 class Settings {
-    static final KEYS = ["numberKeys", "numberKeysConnect", "resetSortAndFilter", "badgeTheme", "characterSelectKey", "characterSelectConfirm"];
+    static final KEYS = [
+        "numberKeys", "numberKeysConnect", "resetSortAndFilter", "badgeTheme", "statsPanel", "characterSelectKey", "characterSelectConfirm"
+    ];
     // `hxd.Key.HOME`. No game action uses Home in the game's default bindings.
     static inline var HOME = 36;
 
@@ -20,6 +22,9 @@ class Settings {
 
     /// Name of the `BadgeThemes` entry the tags are drawn in.
     public var badgeTheme = BadgeThemes.ALL[0].name;
+
+    /// A panel on the right of the character selection shows the selected character's saved stats.
+    public var statsPanel = true;
 
     /// `hxd.Key` code of the hotkey that leaves the game for the character selection, 0 for none.
     public var characterSelectKey = HOME;
@@ -97,6 +102,9 @@ class Settings {
                 options: BadgeThemes.names(),
                 tooltip: {enabled: true, tooltipText: "How tags look: Game (the game's menu colors with a color stripe), Outline (dark box, colored outline), Soft (a light pill in the tag color)."},
             },
+            {type: "title", label: "Saved stats"},
+            checkbox("statsPanel", "Show stats panel",
+                "A panel on the right shows the selected character's play time, currencies and stats, saved the last time you logged out with it. Off: the character in the middle stays free."),
             {type: "title", label: "Hotkeys"},
             {
                 key: "characterSelectKey",
