@@ -2,10 +2,16 @@ package characterplus;
 
 import characterplus.Game as G;
 
-/// A hotkey that leaves the game for the character selection like Esc → Main menu. Ignored while text
-/// is typed or a context menu is open.
+/// A hotkey that leaves the game for the character selection like Esc → Main menu, optionally after its
+/// yes/no dialog. Ignored while text is typed or a context menu is open.
 class CharacterSelectKey {
+    // Fallback for the game's own dialog texts (`Texts.menus_escape_menu`).
+    static inline var TITLE = "Exit";
+    static inline var QUESTION = "Return to the main menu?";
+
     static var listening = false;
+    // The open yes/no dialog. A second press doesn't open another.
+    static var dialog:Dynamic;
     // Key code held down, -1 for none. A held key repeats `EKeyDown`.
     static var held = -1;
     // The hotkey was pressed in the game since the last game update.
@@ -59,7 +65,8 @@ class CharacterSelectKey {
         }
     }
 
-    /// Call on every game update: leaves `app` when the hotkey was pressed.
+    /// Call on every game update: leaves `app`, or asks first with `characterSelectConfirm`, when the
+    /// hotkey was pressed.
     public static function update(app:Dynamic, settings:Void->Settings):Void {
         listen(settings);
 
@@ -69,12 +76,39 @@ class CharacterSelectKey {
 
         pending = false;
 
-        if (app == leftApp || blocked(app)) {
+        if (app == leftApp || asking() || blocked(app)) {
+            return;
+        }
+
+        if (!settings().characterSelectConfirm) {
+            leave(app);
+            return;
+        }
+
+        var texts = G.staticField("Texts", "menus_escape_menu");
+        var title:Dynamic = G.field(texts, "leave_prompt_title");
+        var question:Dynamic = G.field(texts, "leave_prompt_desc");
+        dialog = G.call("ui.BaseUI", "displayYesNoDialog", G.field(app, "baseUI"), [
+            title == null ? TITLE : title,
+            question == null ? QUESTION : question,
+            () -> leave(app),
+            (_:Bool) -> {}
+        ]);
+    }
+
+    static function leave(app:Dynamic):Void {
+        // The dialog can be answered after the game was left another way.
+        if (app == leftApp || G.staticCall("GameApp", "get", []) != app) {
             return;
         }
 
         leftApp = app;
         G.call("GameApp", "leaveGame", app, [null]);
+    }
+
+    /// Whether the yes/no dialog is shown. It leaves the scene when answered or closed.
+    public static function asking():Bool {
+        return dialog != null && G.field(dialog, "allocated") == true;
     }
 
     // While text is typed (chat, a text dialog) or a context menu is open.
