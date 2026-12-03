@@ -363,6 +363,29 @@ class SnapshotText {
         return ["Source: " + (fromItem ? "Recipe item" : "Automatic"), "Recipe: Lv. " + level];
     }
 
+    /// Whether `name` contains every space-separated word of `query`, case ignored. An empty query matches.
+    public static function matches(name:String, query:String):Bool {
+        var lower = name.toLowerCase();
+
+        for (word in query.toLowerCase().split(" ")) {
+            if (word != "" && lower.indexOf(word) < 0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// The entries of `group` that a search for `query` shows: all of them when the group's title matches, else
+    /// those whose name matches. `plainName` turns a game name into the text the game shows.
+    public static function searchEntries(group:ProgressGroup, query:String, plainName:String->String) {
+        if (group.title != "" && matches(plainName(group.title), query)) {
+            return group.entries;
+        }
+
+        return [for (e in group.entries) if (matches(plainName(e.name), query)) e];
+    }
+
     /// Only the missing entries of `groups`, without the groups that have none.
     public static function missing(groups:Array<ProgressGroup>):Array<ProgressGroup> {
         var result:Array<ProgressGroup> = [];

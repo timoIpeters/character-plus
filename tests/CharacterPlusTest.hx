@@ -325,6 +325,19 @@ class CharacterPlusTest {
         var open = SnapshotText.missing(SnapshotText.groups(entries, ["b", "c"]));
         check(open.length == 1 && open[0].title == "Meridion" && open[0].entries.length == 1 && open[0].entries[0].name == "Shore",
             "missing only: done entries and complete groups left out");
+        check(SnapshotText.matches("Skylight Tower", "")
+            && SnapshotText.matches("Skylight Tower", "tow  SKY")
+            && !SnapshotText.matches("Skylight Tower", "sky bay"),
+            "search: every word, any order, case ignored");
+        var plainName = (name:String) -> name == "[Zone]" ? "Meridion Coast" : name;
+        var zones = SnapshotText.groups([
+            {id: "a", name: "Shore", group: "[Zone]"},
+            {id: "b", name: "Bay", group: "[Zone]"},
+        ], []);
+        check(SnapshotText.searchEntries(zones[0], "bay", plainName).map(e -> e.name).join("|") == "Bay"
+            && SnapshotText.searchEntries(zones[0], "coast", plainName).length == 2
+            && SnapshotText.searchEntries(zones[0], "hills", plainName).length == 0,
+            "search: matching entries, or all when the shown group title matches");
         check(SnapshotText.plain('<img src="/icon/x"/> <font color="#fff">Sky</font>light &amp;  <b>Tower</b>') == "Skylight & Tower",
             "plain text: tags dropped, entities decoded, spaces collapsed");
         check(SnapshotText.plain("Skylight Tower") == "Skylight Tower", "plain text unchanged without markup");

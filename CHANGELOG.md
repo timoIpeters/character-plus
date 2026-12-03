@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Character** tab: the masteries list shows the game's skill tooltip on each skill and the mastery tooltip on each mastery.
 - **Character** tab: infusions learnt of all 18 infusion patterns. The full list is grouped by faction; hovering an infusion shows the game's skill tooltip. The Blackbird infusions, which the game can't give out yet, are marked "Soon".
 - **Character** tab: reputation level of each faction, "Undiscovered" until the character meets it. Hovering a faction shows the next level's reward and the experience in the current level. Characters show it after their next save.
+- Search field in every full list, next to All/Missing: shows only the entries whose name contains every word typed, or whole groups whose heading matches.
 
 ### Changed
 

@@ -37,6 +37,22 @@ class StatsPanel {
     static inline var BACK_GAP = 8;
     static inline var NO_LIST = "Log out once with this character to see the list.";
     static inline var NOTHING_MISSING = "Nothing missing.";
+    static inline var NOTHING_FOUND = "Nothing found.";
+    // The game's search field (`search-input`, 230 x 30 by default) between a list's filter and its count: as wide
+    // as the room between them allows, within these widths; its icon smaller, the text right of it.
+    static inline var SEARCH_HINT = "Search";
+    static inline var SEARCH_WIDTH = 115;
+    static inline var MIN_SEARCH_WIDTH = 70;
+    // Until the chips are measured; then as high as they are.
+    static inline var SEARCH_HEIGHT = 18;
+    static inline var SEARCH_GAP = 8;
+    static inline var SEARCH_ICON_SIZE = 12;
+    static inline var SEARCH_ICON_X = 4;
+    static inline var SEARCH_TEXT_X = 20;
+    static inline var SEARCH_TEXT_RIGHT = 4;
+    // The typed text in the game's 13 px class; the hint, in its 15 px italic, scaled to the same size.
+    static inline var SEARCH_FONT = "regular-13";
+    static inline var SEARCH_HINT_SCALE = 13 / 15;
     static inline var NOT_LEARNT = "Not learnt";
     static inline var UNDISCOVERED = "Undiscovered";
     // A copied list row: a band in the bar color and "Copied" instead of its dot, shown for `COPIED_SECONDS`,
@@ -85,6 +101,9 @@ class StatsPanel {
     var lastCardHeight:Null<Float> = null;
     var characterHeight:Null<Float> = null;
     var cardHeight:Null<Float> = null;
+    // The search of the list on screen, kept while All/Missing is switched; the names the game shows, by game name.
+    var query = "";
+    final plainNames = new Map<String, String>();
 
     function new(panel:Dynamic, content:Dynamic, escape:String->String) {
         this.panel = panel;
@@ -121,6 +140,7 @@ class StatsPanel {
     public function showCard(account:StatsCard, character:Null<StatsCard>, showAccount:Bool, onOpen:StatsBar->Void, onToggle:Void->Void):Void {
         rememberCard();
         clear();
+        query = "";
         showingCard = true;
         showingCharacter = !showAccount && character != null;
 
@@ -249,10 +269,13 @@ class StatsPanel {
         var countText = missingOnly ? SnapshotText.number(bar.total - bar.value) + " missing" : SnapshotText.number(bar.value)
             + "/"
             + SnapshotText.number(bar.total);
-        var count = text(status, escape(countText), TEXT_COLOR, SMALL_FONT);
-        var countProps = G.call("h2d.Flow", "getProperties", status, [count]);
-        G.set(countProps, "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
-        G.set(countProps, "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
+        // The count and the search field left of it, right-aligned together, so the field never runs into it.
+        var right = flow(status, "Horizontal", SEARCH_GAP);
+        G.call("h2d.Flow", "set_verticalAlign", right, [G.enumValue("h2d.FlowAlign", "Middle")]);
+        var rightProps = G.call("h2d.Flow", "getProperties", status, [right]);
+        G.set(rightProps, "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
+        G.set(rightProps, "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
+        var count = text(right, escape(countText), TEXT_COLOR, SMALL_FONT);
 
         if (groups == null) {
             text(content, escape(NO_LIST), TEXT_COLOR, SMALL_FONT);
@@ -265,6 +288,22 @@ class StatsPanel {
         chip(filter, "All", !missingOnly, onToggle);
         chip(filter, "Missing", missingOnly, onToggle);
         G.set(G.call("h2d.Flow", "getProperties", status, [filter]), "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
+        var search = G.component("search-input", right, [SEARCH_HINT]);
+        // Adding the count again moves it after the field.
+        G.call("h2d.Object", "addChild", right, [count]);
+        var box = G.field(search, "input");
+        styleSearch(box);
+        // Fixed in both directions: the inner `input-box` has `fill-width` and `fill-height` and would take all the
+        // room it gets.
+        var searchDoms = [G.field(search, "dom"), G.field(box, "dom")];
+        G.call("domkit.Properties", "initStyle", searchDoms[1], ["fill-width", false]);
+        G.call("domkit.Properties", "initStyle", searchDoms[1], ["fill-height", false]);
+        sizeSearch(searchDoms, G.field(box, "input"), SEARCH_WIDTH, SEARCH_HEIGHT);
+        fitSearch(back, searchDoms, G.field(box, "input"), filter, count);
+
+        if (query != "") {
+            G.call("ui.comp.SearchInput", "set_text", search, [query]);
+        }
 
         var shown = missingOnly ? SnapshotText.missing(groups) : groups;
 
@@ -282,12 +321,34 @@ class StatsPanel {
         fitList(back, dom, [title, status]);
         var list = flow(scroll, "Vertical", GROUP_GAP);
         G.call("h2d.Flow", "set_minWidth", list, [LIST_ROW_WIDTH]);
+        fillList(list, shown, missingOnly);
+        // Only the rows are rebuilt while typing, so the search field keeps its focus.
+        G.set(G.field(search, "input"), "onChange", () -> {
+            query = G.text(G.call("ui.comp.SearchInput", "get_text", search));
+            unmark();
+            G.call("h2d.Flow", "removeChildren", list);
+            fillList(list, shown, missingOnly);
+        });
+    }
 
+    // The groups of a list and their entries that match the search; a group's count is that of all its entries.
+    function fillList(list:Dynamic, shown:Array<ProgressGroup>, missingOnly:Bool):Void {
         if (shown.length == 0) {
             text(list, escape(NOTHING_MISSING), TEXT_COLOR, SMALL_FONT);
+
+            return;
         }
 
+        var found = false;
+
         for (group in shown) {
+            var entries = SnapshotText.searchEntries(group, query, plainName);
+
+            if (entries.length == 0) {
+                continue;
+            }
+
+            found = true;
             var block = flow(list, "Vertical", ENTRY_GAP);
 
             if (group.title != "") {
@@ -311,7 +372,7 @@ class StatsPanel {
 
             // The name indented under its heading, the status on the right: a dot in the bar color when done;
             // when missing a hollow dot, the name lighter and in the game's italic. A click copies the name.
-            for (e in group.entries) {
+            for (e in entries) {
                 var row = element(block, "Stack", 0);
                 G.call("h2d.Flow", "set_minWidth", row, [LIST_ROW_WIDTH]);
                 pad(row, BAND_PADDING_X, 0);
@@ -340,6 +401,28 @@ class StatsPanel {
                 G.call("ui.UIElement", "set_onClick", row, [() -> copyName(state, e.name)]);
             }
         }
+
+        if (!found) {
+            text(list, escape(NOTHING_FOUND), TEXT_COLOR, SMALL_FONT);
+        }
+    }
+
+    // The text the game shows for a game name (`formatTextToFmt` resolves `[ref]`s), as plain text.
+    function plainName(name:String):String {
+        var plain = plainNames.get(name);
+
+        if (plain == null) {
+            try {
+                plain = SnapshotText.plain(G.text(G.staticCall("ui.BaseUI", "formatTextToFmt", [name, null])));
+            } catch (e:Dynamic) {
+                Log.once("plain name", "stats panel plain name: " + Std.string(e));
+                plain = SnapshotText.plain(name);
+            }
+
+            plainNames.set(name, plain);
+        }
+
+        return plain;
     }
 
     // Copies the entry's name as the game shows it (`formatTextToFmt` resolves `[ref]`s) and marks the row.
@@ -347,8 +430,7 @@ class StatsPanel {
         var row = state.row;
 
         try {
-            var text = SnapshotText.plain(G.text(G.staticCall("ui.BaseUI", "formatTextToFmt", [name, null])));
-            G.staticCall("hxd.System", "setClipboardText", [text]);
+            G.staticCall("hxd.System", "setClipboardText", [plainName(name)]);
 
             unmark();
             copied = state;
@@ -416,7 +498,74 @@ class StatsPanel {
         G.call("h2d.Flow", "set_paddingBottom", f, [y]);
     }
 
-    /// Hides the card, e.g. while no character is selected.
+    // The search field's icon and texts (`search-input input-box` in `components.less`), sized for its height.
+    function styleSearch(box:Dynamic):Void {
+        for (i in 0...G.integer(G.call("h2d.Object", "get_numChildren", box))) {
+            var dom = G.field(G.call("h2d.Object", "getChildAt", box, [i]), "dom");
+
+            if (dom != null && G.call("domkit.Properties", "hasClass", dom, ["icon"]) == true) {
+                for (property in ["width", "height"]) {
+                    G.call("domkit.Properties", "initStyle", dom, [property, SEARCH_ICON_SIZE]);
+                }
+
+                G.call("domkit.Properties", "initStyle", dom, ["offset-x", SEARCH_ICON_X]);
+            }
+        }
+
+        var inputDom = G.field(G.field(box, "input"), "dom");
+        G.call("domkit.Properties", "initStyle", inputDom, ["offset-x", SEARCH_TEXT_X]);
+        G.call("domkit.Properties", "addClass", inputDom, [SEARCH_FONT]);
+        var hint = G.field(box, "inputHint");
+        G.call("domkit.Properties", "initStyle", G.field(hint, "dom"), ["x", SEARCH_TEXT_X]);
+        G.call("h2d.Object", "setScale", hint, [SEARCH_HINT_SCALE]);
+    }
+
+    // The search field `width` wide and `height` high: the `search-input` and its `input-box`. The typed text
+    // scrolls inside it (`h2d.TextInput.inputWidth`) instead of running out of it.
+    static function sizeSearch(doms:Array<Dynamic>, textInput:Dynamic, width:Int, height:Int):Void {
+        G.set(textInput, "inputWidth", width - SEARCH_TEXT_X - SEARCH_TEXT_RIGHT);
+
+        for (dom in doms) {
+            for (property in ["width", "min-width", "max-width"]) {
+                G.call("domkit.Properties", "initStyle", dom, [property, width]);
+            }
+
+            for (property in ["height", "min-height", "max-height"]) {
+                G.call("domkit.Properties", "initStyle", dom, [property, height]);
+            }
+        }
+    }
+
+    // Makes the search field as high as the `filter` chips and narrows it to the room between them and the `count`.
+    // Done at once, and again in the next frame, when the game's CSS has sized both; `ticker` runs that.
+    function fitSearch(ticker:Dynamic, doms:Array<Dynamic>, textInput:Dynamic, filter:Dynamic, count:Dynamic):Void {
+        var fit = () -> {
+            var filterWidth = G.integer(G.call("h2d.Flow", "get_outerWidth", filter), -1);
+            var filterHeight = G.integer(G.call("h2d.Flow", "get_outerHeight", filter), -1);
+            var countWidth = G.integer(G.call("h2d.Text", "get_textWidth", count), -1);
+
+            if (filterWidth <= 0 || filterHeight <= 0 || countWidth <= 0) {
+                return;
+            }
+
+            var room = LIST_ROW_WIDTH - BAND_PADDING_X - filterWidth - countWidth - 2 * SEARCH_GAP;
+            sizeSearch(doms, textInput, Std.int(Math.max(MIN_SEARCH_WIDTH, Math.min(SEARCH_WIDTH, room))), filterHeight);
+        };
+
+        try {
+            fit();
+            G.call("ui.UIElement", "waitUntil", ticker, [
+                (_:Float) -> {
+                    fit();
+
+                    return true;
+                }
+            ]);
+        } catch (e:Dynamic) {
+            Log.once("search fit", "stats panel search fit: " + Std.string(e));
+        }
+    }
+
     // Sets the list's height so the list view is as high as the card it replaced: the card's height less the
     // content's top padding, the rows `above` the list and the gaps between the three. Only those rows are
     // measured, never the scrolling list. Done at once, and again in the next frame, when the game's CSS has sized
@@ -485,6 +634,7 @@ class StatsPanel {
         }
     }
 
+    /// Hides the card, e.g. while no character is selected.
     public function hide():Void {
         G.call("h2d.Object", "set_visible", panel, [false]);
     }
