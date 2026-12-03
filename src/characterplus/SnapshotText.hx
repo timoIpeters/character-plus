@@ -155,11 +155,11 @@ class SnapshotText {
     static inline var HELP_MOUNTS = "Mounts in this account's collection.";
     static inline var HELP_GLIDERS = "Gliders in this account's collection.";
     static inline var HELP_RECIPES = "Crafting recipes this character has learnt, of all crafting jobs.";
+    static inline var HELP_INFUSIONS = "Infusions this character has learnt from infusion patterns.";
+
     /// Tooltip line and mark of an entry the game data has but the game doesn't give out yet.
     public static inline var NOT_YET_AVAILABLE = "Not yet available in the game.";
     public static inline var SOON = "Soon";
-
-    static inline var HELP_INFUSIONS = "Infusions this character has learnt from infusion patterns.";
 
     /// The character tab for `s`, times relative to `now` (seconds since 1970); `craftJobs` lists the jobs,
     /// `factions` the factions with reputation. Missing values are left out; a count without a total becomes a row.

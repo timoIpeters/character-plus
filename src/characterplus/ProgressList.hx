@@ -268,7 +268,7 @@ class ProgressList {
         var list:Array<ProgressEntry> = [];
 
         for (item in sheet("item")) {
-            if (G.text(G.field(item, "type")) != "InfusionPattern") {
+            if (G.text(G.field(item, "type")) != DataRules.INFUSION_PATTERN_TYPE) {
                 continue;
             }
 

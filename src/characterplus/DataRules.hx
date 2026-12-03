@@ -43,6 +43,9 @@ class DataRules {
 
     public static inline var GLIDER_TYPE = "GearGlider";
 
+    /// Item type of the patterns that teach an infusion.
+    public static inline var INFUSION_PATTERN_TYPE = "InfusionPattern";
+
     /// Factions (`item.faction`) whose infusion patterns are in the game data but can't be obtained yet: Blackbird
     /// (`Swarowl`) in 0.4.0.34385, whose patterns no loot table drops and whose effect texts are unfinished. Their
     /// infusions are marked as not yet available. Nightling patterns have no loot table either but come from

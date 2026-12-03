@@ -5,7 +5,7 @@ All notable changes to Character Plus are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.1.0] - 2026-12-04
 
 ### Added
 
@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - No game version limit: the mod stays enabled after game updates.
 - Tags can be up to 10 characters long instead of 6.
+- The stats card is centered in the screen's height.
+- Full lists are as high as the character card, also when opened from the Account tab.
+- Long names in full lists wrap onto a second line instead of running into the dot.
+- In Missing mode the counts read missing/all, e.g. "74/291".
 
 ### Fixed
 
@@ -50,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Aliases, colored tags with badge themes, sorting and filtering, manual order, and number keys to select or log in with a character.
 
+[2.1.0]: https://github.com/timoIpeters/character-plus/releases/tag/v2.1.0
 [2.0.1]: https://github.com/timoIpeters/character-plus/releases/tag/v2.0.1
 [2.0.0]: https://github.com/timoIpeters/character-plus/releases/tag/v2.0.0
 [1.0.0]: https://github.com/timoIpeters/character-plus/releases/tag/v1.0.0

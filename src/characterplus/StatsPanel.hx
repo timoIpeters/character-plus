@@ -7,9 +7,10 @@ import characterplus.Game as G;
 private typedef CopiedRow = {row:Dynamic, mark:Dynamic, dot:String, color:Int};
 
 /// The saved stats of the selected character, as a card on the right of the character selection: the play
-/// time, then sections for currencies (icons), progress bars, account-wide progress and a few counters. It mirrors the game's character list:
-/// class `mainPanel` gives it the window background, padding and header; inline styles move it to the right
-/// edge, centered in the screen's height. Its rows are plain flows without CSS classes, so the game's CSS leaves them alone.
+/// time, then sections for currencies, progress bars, jobs, reputation and activity. It mirrors the game's
+/// character list: class `mainPanel` gives it the window background, padding and header; inline styles move it
+/// to the right edge, centered in the screen's height. Its rows are plain flows without CSS classes, so the
+/// game's CSS leaves them alone.
 class StatsPanel {
     // The character list's distance from the screen edge (`character-select-screen .mainPanel`).
     static inline var MARGIN_RIGHT = 50;
@@ -38,8 +39,8 @@ class StatsPanel {
     static inline var NO_LIST = "Log out once with this character to see the list.";
     static inline var NOTHING_MISSING = "Nothing missing.";
     static inline var NOTHING_FOUND = "Nothing found.";
-    // The game's search field (`search-input`, 230 x 30 by default) between a list's filter and its count: as wide
-    // as the room between them allows, within these widths; its icon smaller, the text right of it.
+    // The game's search field (`search-input`, 230 x 30 by default) after a list's filter chips, as high as they
+    // are, narrower when the count needs the room; its icon smaller, the text right of it.
     static inline var SEARCH_HINT = "Search";
     static inline var SEARCH_WIDTH = 115;
     static inline var MIN_SEARCH_WIDTH = 70;
@@ -287,14 +288,16 @@ class StatsPanel {
         chip(filter, "Missing", missingOnly, onToggle);
         var search = G.component("search-input", left, [SEARCH_HINT]);
         var box = G.field(search, "input");
+        var textInput = G.field(box, "input");
         styleSearch(box);
         // Fixed in both directions: the inner `input-box` has `fill-width` and `fill-height` and would take all the
         // room it gets.
-        var searchDoms = [G.field(search, "dom"), G.field(box, "dom")];
-        G.call("domkit.Properties", "initStyle", searchDoms[1], ["fill-width", false]);
-        G.call("domkit.Properties", "initStyle", searchDoms[1], ["fill-height", false]);
-        sizeSearch(searchDoms, G.field(box, "input"), SEARCH_WIDTH, SEARCH_HEIGHT);
-        fitSearch(back, searchDoms, G.field(box, "input"), filter, count);
+        var boxDom = G.field(box, "dom");
+        G.call("domkit.Properties", "initStyle", boxDom, ["fill-width", false]);
+        G.call("domkit.Properties", "initStyle", boxDom, ["fill-height", false]);
+        var searchDoms = [G.field(search, "dom"), boxDom];
+        sizeSearch(searchDoms, textInput, SEARCH_WIDTH, SEARCH_HEIGHT);
+        fitSearch(back, searchDoms, textInput, filter, count);
 
         if (query != "") {
             G.call("ui.comp.SearchInput", "set_text", search, [query]);
@@ -318,7 +321,7 @@ class StatsPanel {
         G.call("h2d.Flow", "set_minWidth", list, [LIST_ROW_WIDTH]);
         fillList(list, shown, missingOnly);
         // Only the rows are rebuilt while typing, so the search field keeps its focus.
-        G.set(G.field(search, "input"), "onChange", () -> {
+        G.set(box, "onChange", () -> {
             query = G.text(G.call("ui.comp.SearchInput", "get_text", search));
             unmark();
             G.call("h2d.Flow", "removeChildren", list);
@@ -360,8 +363,7 @@ class StatsPanel {
                     skillTip(heading, group.skill, []);
                 }
 
-                var got = Lambda.count(group.entries, e -> e.done);
-                var count = missingOnly ? group.entries.length + "/" + group.total : got + "/" + group.entries.length;
+                var count = missingOnly ? group.entries.length + "/" + group.total : Lambda.count(group.entries, e -> e.done) + "/" + group.entries.length;
                 right(heading, text(heading, escape(count), TEXT_COLOR, SMALL_FONT));
             }
 
@@ -888,20 +890,20 @@ class StatsPanel {
         var completable = G.field(props, "completable");
         G.set(item, "aptitudes", G.gameArray([]));
         G.set(props, "completable", null);
-        var result:Dynamic = null;
-
-        try {
-            result = build();
-        } catch (e:Dynamic) {
+        var restore = () -> {
             G.set(item, "aptitudes", aptitudes);
             G.set(props, "completable", completable);
+        };
+
+        try {
+            var result = build();
+            restore();
+
+            return result;
+        } catch (e:Dynamic) {
+            restore();
             throw e;
         }
-
-        G.set(item, "aptitudes", aptitudes);
-        G.set(props, "completable", completable);
-
-        return result;
     }
 
     // The first object below `root` whose domkit node has `className`.
