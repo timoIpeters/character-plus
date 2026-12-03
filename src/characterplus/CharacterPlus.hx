@@ -514,6 +514,7 @@ class CharacterPlus {
                     case Mounts: ProgressList.mounts();
                     case Gliders: ProgressList.gliders();
                     case Recipes: ProgressList.recipes();
+                    case Infusions: ProgressList.infusions();
                 }
                 groups = SnapshotText.groups(entries, done);
             }

@@ -211,6 +211,18 @@ class SnapshotReader {
             s.recipes = s.recipesDone.length;
             s.recipesTotal = all.length;
         });
+        part(errors, "infusions", () -> {
+            if (p == null) {
+                throw "no progress";
+            }
+
+            // Learnt infusions by skill id, as `Progress.hasLearnedInfusion` checks them.
+            var learnt = [for (i in G.elements(G.field(p, "infusionsUnlocked"))) G.text(i)];
+            var all = ProgressList.infusions();
+            s.infusionsDone = [for (i in all) if (learnt.indexOf(i.id) >= 0) i.id];
+            s.infusions = s.infusionsDone.length;
+            s.infusionsTotal = all.length;
+        });
         part(errors, "jobs", () -> {
             var craft = [for (j in ProgressList.craftJobs()) j.id];
             s.jobsTotal = craft.length;

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Account** tab: mounts and gliders of the collection, each with its full list.
 - **Character** tab: recipes learnt of all crafting jobs. The full list is grouped by job; a missing recipe taught by a recipe item shows that item's icon. Hovering a recipe shows the game's tooltip of the item it makes, with how the recipe is learnt and its level.
 - **Character** tab: the masteries list shows the game's skill tooltip on each skill and the mastery tooltip on each mastery.
+- **Character** tab: infusions learnt of all 18 infusion patterns. The full list is grouped by faction; hovering an infusion shows the game's skill tooltip. The Blackbird infusions, which the game can't give out yet, are marked "Soon".
 - **Character** tab: reputation level of each faction, "Undiscovered" until the character meets it. Characters show it after their next save.
 
 ### Changed

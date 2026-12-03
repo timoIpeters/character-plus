@@ -247,6 +247,36 @@ class ProgressList {
         return list;
     }
 
+    /// Infusions as the game's infusion window lists them (`HInfusion.getAllInfusions`): one per `InfusionPattern`
+    /// item, by the skill it teaches (`props.ref.skill`), named after that skill and listed under the pattern's
+    /// faction in data order. Every class can learn every infusion (patterns have no `aptitudes`). Those of
+    /// `DataRules.UPCOMING_INFUSION_FACTIONS` are marked as not yet available.
+    public static function infusions():Array<ProgressEntry> {
+        var skills = G.field(G.staticField("Data", "skill"), "byId");
+        var factions = G.field(G.staticField("Data", "faction"), "byId");
+        var list:Array<ProgressEntry> = [];
+
+        for (item in sheet("item")) {
+            if (G.text(G.field(item, "type")) != "InfusionPattern") {
+                continue;
+            }
+
+            var id = G.text(G.field(G.field(G.field(item, "props"), "ref"), "skill"));
+            var faction = G.text(G.field(item, "faction"));
+            var upcoming = DataRules.UPCOMING_INFUSION_FACTIONS.indexOf(faction) >= 0;
+            list.push({
+                id: id,
+                name: name(G.call("haxe.ds.StringMap", "get", skills, [id]), id),
+                group: name(G.call("haxe.ds.StringMap", "get", factions, [faction]), faction),
+                tipSkill: id,
+                tip: upcoming ? [SnapshotText.NOT_YET_AVAILABLE] : null,
+                mark: upcoming ? SnapshotText.SOON : null,
+            });
+        }
+
+        return list;
+    }
+
     /// Factions with reputation, as the game's reputation window lists them: those whose `reputation.maxLevel` is
     /// above 0, in data order, with the reward text of each level (`reputation.rewards[].desc`).
     public static function factions():Array<Faction> {

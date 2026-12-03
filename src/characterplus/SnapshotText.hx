@@ -24,6 +24,10 @@ typedef ProgressEntry = {
     /// The skill a mastery belongs to: its heading shows the skill's game tooltip, the entry the tooltip of
     /// mastery `id`.
     ?skill:String,
+    /// A skill whose game tooltip the entry shows (e.g. an infusion).
+    ?tipSkill:String,
+    /// Text in place of the missing entry's hollow dot, e.g. "Soon".
+    ?mark:String,
 }
 
 /// A faction with reputation, its highest reputation level (`reputation.maxLevel`) and the reward text of each
@@ -54,7 +58,10 @@ typedef ProgressGroup = {
         ?item:String,
         ?tip:Array<String>,
         /// The mastery whose game tooltip the entry shows.
-        ?mastery:String
+        ?mastery:String,
+        /// A skill whose game tooltip the entry shows.
+        ?tipSkill:String,
+        ?mark:String
     }>,
 }
 
@@ -68,6 +75,7 @@ enum abstract ProgressKind(String) to String {
     var Mounts = "mounts";
     var Gliders = "gliders";
     var Recipes = "recipes";
+    var Infusions = "infusions";
 }
 
 /// A progress bar of the stats card, with what it counts for its tooltip.
@@ -142,6 +150,11 @@ class SnapshotText {
     static inline var HELP_MOUNTS = "Mounts in this account's collection.";
     static inline var HELP_GLIDERS = "Gliders in this account's collection.";
     static inline var HELP_RECIPES = "Crafting recipes this character has learnt, of all crafting jobs.";
+    /// Tooltip line and mark of an entry the game data has but the game doesn't give out yet.
+    public static inline var NOT_YET_AVAILABLE = "Not yet available in the game.";
+    public static inline var SOON = "Soon";
+
+    static inline var HELP_INFUSIONS = "Infusions this character has learnt from infusion patterns.";
 
     /// The character tab for `s`, times relative to `now` (seconds since 1970); `craftJobs` lists the jobs,
     /// `factions` the factions with reputation. Missing values are left out; a count without a total becomes a row.
@@ -169,6 +182,7 @@ class SnapshotText {
         progress(card, Masteries, "Masteries", s.masteries, s.masteriesTotal, HELP_MASTERIES);
         progress(card, CharacterAchievements, "Achievements", s.characterAchievements, s.achievementsTotal, HELP_CHARACTER_ACHIEVEMENTS);
         progress(card, Recipes, "Recipes", s.recipes, s.recipesTotal, HELP_RECIPES);
+        progress(card, Infusions, "Infusions", s.infusions, s.infusionsTotal, HELP_INFUSIONS);
         row(card, "Rifts completed", s.counters.get(RIFTS), null);
         row(card, "Most gates in one rift", s.counters.get(GATES), null);
 
@@ -306,6 +320,7 @@ class SnapshotText {
             case Mounts: s.mountsDone;
             case Gliders: s.glidersDone;
             case Recipes: s.recipesDone;
+            case Infusions: s.infusionsDone;
         }
     }
 
@@ -331,6 +346,8 @@ class SnapshotText {
                 item: e.item,
                 tip: e.tip,
                 mastery: e.skill == null ? null : e.id,
+                tipSkill: e.tipSkill,
+                mark: e.mark,
             });
         }
 

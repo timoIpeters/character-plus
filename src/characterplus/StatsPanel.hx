@@ -275,7 +275,7 @@ class StatsPanel {
                 text(heading, gameText(group.title), TEXT_COLOR, HEADING_FONT);
 
                 if (group.skill != null) {
-                    skillTip(heading, group.skill);
+                    skillTip(heading, group.skill, []);
                 }
 
                 var got = Lambda.count(group.entries, e -> e.done);
@@ -293,10 +293,12 @@ class StatsPanel {
                 var name = text(row, gameText(e.name), e.done ? TEXT_COLOR : MISSING_COLOR, e.done ? SMALL_FONT : MISSING_FONT);
                 G.call("h2d.Text", "set_maxWidth", name, [LIST_ROW_WIDTH - ENTRY_INDENT - 2 * BAND_PADDING_X - ENTRY_MARK_WIDTH]);
                 // A missing entry's icon (the recipe item that teaches it) sits left of its dot.
-                var dot = e.done ? "●" : e.icon == null ? "○" : '<img src="/item/' + escape(e.icon) + '"/> ○';
+                var dot = e.done ? "●" : e.mark != null ? escape(e.mark) : e.icon == null ? "○" : '<img src="/item/' + escape(e.icon) + '"/> ○';
 
                 if (e.mastery != null) {
                     masteryTip(row, group.skill, e.mastery);
+                } else if (e.tipSkill != null) {
+                    skillTip(row, e.tipSkill, e.tip == null ? [] : e.tip);
                 } else if (e.item != null) {
                     itemTip(row, e.item, e.tip == null ? [] : e.tip);
                 } else if (!e.done && e.tip != null) {
@@ -535,23 +537,31 @@ class StatsPanel {
     }
 
     // The game's skill tooltip at rank 1, as the character window's skill descriptor shows it (a `TipSkill`),
-    // built by `Tooltip.fromSkill` without a unit or skill instance. A plain tooltip with the skill's name takes
-    // its place when the game can't build it.
-    function skillTip(element:Dynamic, id:String):Void {
+    // built by `Tooltip.fromSkill` without a unit or skill instance, with `extra` at the end of its body. A plain
+    // tooltip with the skill's name and `extra` takes its place when the game can't build it.
+    function skillTip(element:Dynamic, id:String, extra:Array<String>):Void {
         var skill = gameSkill(id);
 
         if (skill == null) {
             return;
         }
 
+        var markup = [for (l in extra) escape(l)].join("<br/>");
         G.call("ui.UIElement", "set_getTip", element, [
             () -> {
                 try {
-                    return G.staticCall("ui.Tooltip", "fromSkill", [{inf: skill, rank: 1}, null, null]);
+                    var tip = G.staticCall("ui.Tooltip", "fromSkill", [{inf: skill, rank: 1}, null, null]);
+
+                    if (markup != "") {
+                        var body = findByClass(tip, "tip-body");
+                        G.component("text", body != null ? body : tip, [markup]);
+                    }
+
+                    return tip;
                 } catch (e:Dynamic) {
                     Log.once("skill tip", "stats panel skill tooltip: " + Std.string(e));
 
-                    return simpleTip(G.field(G.field(skill, "texts"), "name"), id, "");
+                    return simpleTip(G.field(G.field(skill, "texts"), "name"), id, markup);
                 }
             }
         ]);

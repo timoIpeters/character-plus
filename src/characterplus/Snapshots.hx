@@ -47,6 +47,9 @@ typedef Snapshot = {
     /// Recipes the character learnt, of `recipesTotal` recipes of all crafting jobs.
     ?recipes:Int,
     ?recipesTotal:Int,
+    /// Infusions the character learnt, of `infusionsTotal` infusion patterns.
+    ?infusions:Int,
+    ?infusionsTotal:Int,
     /// Crafting jobs there are; the learnt ones are the counter `Jobs_NbLearnt`.
     ?jobsTotal:Int,
     /// Level per learnt crafting job id, e.g. `Blacksmith`.
@@ -67,6 +70,8 @@ typedef Snapshot = {
     ?glidersDone:Array<String>,
     /// Learnt recipes, by the id of the item they make.
     ?recipesDone:Array<String>,
+    /// Learnt infusions, by their skill id, e.g. `Infusion_Manfish_Tank`.
+    ?infusionsDone:Array<String>,
 }
 
 /// The last snapshot of each character, by `heroID`. No game objects, so it is testable offline.
@@ -140,6 +145,8 @@ class Snapshots {
                 masteriesTotal: intOrNull(v.masteriesTotal),
                 recipes: intOrNull(v.recipes),
                 recipesTotal: intOrNull(v.recipesTotal),
+                infusions: intOrNull(v.infusions),
+                infusionsTotal: intOrNull(v.infusionsTotal),
                 jobsTotal: intOrNull(v.jobsTotal),
                 jobs: v.jobs == null ? null : ints(v.jobs),
                 reputations: v.reputations == null ? null : ints(v.reputations),
@@ -153,6 +160,7 @@ class Snapshots {
                 mountsDone: strings(v.mountsDone),
                 glidersDone: strings(v.glidersDone),
                 recipesDone: strings(v.recipesDone),
+                infusionsDone: strings(v.infusionsDone),
             });
         }
 

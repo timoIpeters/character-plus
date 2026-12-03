@@ -208,6 +208,14 @@ class CharacterPlusTest {
         check(r.recipes == 2
             && r.recipesTotal == 291
             && r.recipesDone.join(",") == "HonedCopperPlate,Potion_Health", "recipes round trip");
+        var infused = sample();
+        infused.infusions = 1;
+        infused.infusionsTotal = 18;
+        infused.infusionsDone = ["Infusion_Manfish_Tank"];
+        var i = Snapshots.fromJson(snapshotJson("10", infused)).get("10");
+        check(i.infusions == 1
+            && i.infusionsTotal == 18
+            && SnapshotText.done(i, Infusions).join(",") == "Infusion_Manfish_Tank", "infusions round trip");
         check(back.get("1") == null, "unknown character has no snapshot");
         check(throws(() -> s.set("abc", sample())), "non-integer id refused");
         check(throws(() -> Snapshots.fromJson('{"characters":{"1":{"playTime":5}}}')), "snapshot without savedAt refused");
@@ -247,6 +255,32 @@ class CharacterPlusTest {
         check(recipeBars.length == 2 && recipeBars[1].kind == Recipes && recipeBars[1].label == "Recipes" && recipeBars[1].value == 120
             && recipeBars[1].total == 291,
             "recipes bar after achievements");
+        learning.infusions = 3;
+        learning.infusionsTotal = 18;
+        var infusionBars = SnapshotText.card(learning, now).bars;
+        check(infusionBars.length == 3
+            && infusionBars[2].kind == Infusions
+            && infusionBars[2].label == "Infusions"
+            && infusionBars[2].value == 3
+            && infusionBars[2].total == 18,
+            "infusions bar after recipes");
+        var infusionGroups = SnapshotText.groups([
+            {id: "Infusion_Manfish_Tank", name: "Life-giving Spring", group: "Nepsids", tipSkill: "Infusion_Manfish_Tank"},
+        ], []);
+        check(infusionGroups[0].entries[0].tipSkill == "Infusion_Manfish_Tank" && infusionGroups[0].entries[0].mastery == null,
+            "entries keep the skill of their tooltip");
+        var upcoming = SnapshotText.groups([
+            {
+                id: "Infusion_Swarowl_Tank",
+                name: "Lightning Rod",
+                group: "Blackbird",
+                tipSkill: "Infusion_Swarowl_Tank",
+                tip: [SnapshotText.NOT_YET_AVAILABLE],
+                mark: SnapshotText.SOON,
+            },
+        ], []);
+        check(upcoming[0].entries[0].mark == "Soon" && upcoming[0].entries[0].tip.join("|") == "Not yet available in the game.",
+            "upcoming entries keep their mark and tooltip line");
         check(SnapshotText.recipeTip(true, 4).join("|") == "Source: Recipe item|Recipe: Lv. 4"
             && SnapshotText.recipeTip(false, 6).join("|") == "Source: Automatic|Recipe: Lv. 6",
             "recipe tooltips");
@@ -592,6 +626,18 @@ class CharacterPlusTest {
         for (id in [DataRules.MOUNT_TYPE, DataRules.GLIDER_TYPE]) {
             check(Lambda.exists(itemTypes, t -> t.id == id
                 && t.inherit == DataRules.COLLECTION_INHERIT), "item type " + id + " is a collection type");
+        }
+
+        // An upcoming faction's patterns must still drop from no loot table; once one does, the faction is out.
+        var items:Array<Dynamic> = sheets.get("item").lines;
+        var loot = haxe.Json.stringify(sheets.get("lootTable").lines);
+
+        for (faction in DataRules.UPCOMING_INFUSION_FACTIONS) {
+            for (p in items) {
+                if (p.type == "InfusionPattern" && p.faction == faction) {
+                    check(loot.indexOf('"' + p.id + '"') < 0, "infusion pattern " + p.id + " drops from no loot table yet");
+                }
+            }
         }
 
         var units:Array<Dynamic> = sheets.get("unit").lines;
