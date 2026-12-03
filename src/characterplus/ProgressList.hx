@@ -173,7 +173,8 @@ class ProgressList {
     /// Recipes of the crafting jobs under their job's name, jobs in `craftJobs` order, by level and name. All
     /// lines of the `craft` sheet count, as the game's job lists take them (`DataCache.initCrafts`). A recipe is
     /// named after the item it makes and has that item's id, as `HeroSpecialization.jobs[].learnedCrafts` keeps
-    /// it. One taught by a recipe item (`unlockSource`) has that item as its icon; the tooltip says how it is learnt.
+    /// it. One taught by a recipe item (`unlockSource`) has that item as its icon. The tooltip is the made item's,
+    /// with how the recipe is learnt below it.
     public static function recipes():Array<ProgressEntry> {
         var items = G.field(G.staticField("Data", "item"), "byId");
         var list:Array<ProgressEntry> = [];
@@ -193,6 +194,7 @@ class ProgressList {
                                 name: name(G.call("haxe.ds.StringMap", "get", items, [id]), id),
                                 group: job.name,
                                 icon: source,
+                                item: id,
                                 tip: SnapshotText.recipeTip(source != null, level),
                             },
                         };

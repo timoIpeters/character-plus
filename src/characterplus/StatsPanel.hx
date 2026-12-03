@@ -268,7 +268,9 @@ class StatsPanel {
                 // A missing entry's icon (the recipe item that teaches it) sits left of its dot.
                 var dot = e.done ? "●" : e.icon == null ? "○" : '<img src="/item/' + escape(e.icon) + '"/> ○';
 
-                if (!e.done && e.tip != null) {
+                if (e.item != null) {
+                    itemTip(row, e.item, e.tip == null ? [] : [e.tip]);
+                } else if (!e.done && e.tip != null) {
                     tip(row, e.name, [e.tip]);
                 }
 
@@ -409,7 +411,7 @@ class StatsPanel {
             G.call("h2d.Flow", "set_minWidth", cell, [CURRENCY_WIDTH]);
             text(cell, '<img src="/item/' + escape(c.id) + '"/> ' + escape(c.amount), TEXT_COLOR, LARGE_FONT);
 
-            currencyTip(cell, c.id, c.tip);
+            itemTip(cell, c.id, c.tip);
         }
     }
 
@@ -468,11 +470,11 @@ class StatsPanel {
         G.call("ui.UIElement", "setDefaultTip", element, [escape(title), [for (l in lines) escape(l)].join("<br/>")]);
     }
 
-    // The item's name from the game data, its id when it has none.
     // The game's item tooltip, as the inventory's currency tab shows it (`CurrencyListItem`: `new TipItem(item,
     // null, null, null)`), with `extra` at the end of its body (`tip-body`, whose CSS colors the text). The
-    // tooltip is built when the mouse comes over the cell; its content exists once it is constructed.
-    function currencyTip(cell:Dynamic, id:String, extra:Array<String>):Void {
+    // tooltip is built when the mouse comes over the element; its content exists once it is constructed. When
+    // the game can't build it, a plain tooltip with the item's name and `extra` takes its place.
+    function itemTip(cell:Dynamic, id:String, extra:Array<String>):Void {
         var item = G.call("haxe.ds.StringMap", "get", G.field(G.staticField("Data", "item"), "byId"), [id]);
 
         if (item == null) {
@@ -484,7 +486,7 @@ class StatsPanel {
             () -> {
                 // This runs in the game's tooltip code; `showTipInternal` shows nothing for null.
                 try {
-                    var tip = G.create("ui.TipItem", [item, null, null, null]);
+                    var tip = withoutHeroParts(item, () -> G.create("ui.TipItem", [item, null, null, null]));
 
                     if (markup != "") {
                         var body = findByClass(tip, "tip-body");
@@ -493,12 +495,43 @@ class StatsPanel {
 
                     return tip;
                 } catch (e:Dynamic) {
-                    Log.once("currency tip", "stats panel currency tooltip: " + Std.string(e));
+                    Log.once("item tip", "stats panel item tooltip: " + Std.string(e));
 
-                    return null;
+                    try {
+                        var name = G.field(G.field(item, "texts"), "name");
+
+                        return G.create("ui.SimpleTip", [escape(Std.isOfType(name, String) ? name : id), markup, null]);
+                    } catch (e:Dynamic) {
+                        return null;
+                    }
                 }
             }
         ]);
+    }
+
+    // `TipItem.init` reads the hero without a null check for each of the item's `aptitudes`
+    // (`myHero.inf.props.aptitudes`) and for the item counts of `props.completable` (e.g. 5 Motes make a
+    // Fragment). The character screen has no hero, so both are emptied while `build` runs and put back after.
+    static function withoutHeroParts(item:Dynamic, build:() -> Dynamic):Dynamic {
+        var aptitudes = G.field(item, "aptitudes");
+        var props = G.field(item, "props");
+        var completable = G.field(props, "completable");
+        G.set(item, "aptitudes", G.gameArray([]));
+        G.set(props, "completable", null);
+        var result:Dynamic = null;
+
+        try {
+            result = build();
+        } catch (e:Dynamic) {
+            G.set(item, "aptitudes", aptitudes);
+            G.set(props, "completable", completable);
+            throw e;
+        }
+
+        G.set(item, "aptitudes", aptitudes);
+        G.set(props, "completable", completable);
+
+        return result;
     }
 
     // The first object below `root` whose domkit node has `className`.

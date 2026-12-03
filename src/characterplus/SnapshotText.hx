@@ -15,9 +15,11 @@ typedef ProgressEntry = {
     id:String,
     name:String,
     group:String,
-    /// While the entry is missing: an item whose icon marks it (e.g. the recipe item that teaches it) and a
-    /// tooltip text.
+    /// While the entry is missing: an item whose icon marks it (e.g. the recipe item that teaches it).
     ?icon:String,
+    /// An item whose game tooltip the entry shows (e.g. the item a recipe makes), with `tip` below it.
+    ?item:String,
+    /// Tooltip text, below the item's tooltip when there is one.
     ?tip:String,
 }
 
@@ -35,6 +37,7 @@ typedef ProgressGroup = {
         name:String,
         done:Bool,
         ?icon:String,
+        ?item:String,
         ?tip:String
     }>,
 }
@@ -264,7 +267,7 @@ class SnapshotText {
                 result.push(group);
             }
 
-            group.entries.push({name: e.name, done: done.indexOf(e.id) >= 0, icon: e.icon, tip: e.tip});
+            group.entries.push({name: e.name, done: done.indexOf(e.id) >= 0, icon: e.icon, item: e.item, tip: e.tip});
         }
 
         return result;

@@ -251,14 +251,15 @@ class CharacterPlusTest {
             && SnapshotText.recipeTip(false, 6) == "Learnt automatically. Recipe level 6.",
             "recipe tooltips");
         var noted = SnapshotText.missing(SnapshotText.groups([
-            {id: "a", name: "Plate", group: "Blacksmith", icon: "Recipe_Plate", tip: "Learnt from a recipe item."},
+            {id: "a", name: "Plate", group: "Blacksmith", icon: "Recipe_Plate", item: "a", tip: "Learnt from a recipe item."},
             {id: "b", name: "Sword", group: "Blacksmith"},
         ], ["b"]));
         check(noted.length == 1
             && noted[0].entries.length == 1
             && noted[0].entries[0].icon == "Recipe_Plate"
+            && noted[0].entries[0].item == "a"
             && noted[0].entries[0].tip == "Learnt from a recipe item.",
-            "missing entries keep their icon and tooltip");
+            "missing entries keep their icon, item and tooltip");
         check(card.bars[0].kind == CharacterAchievements && card.characters == null, "character bar kind, no character count");
         accountCard();
         jobs(now);
