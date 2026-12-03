@@ -103,6 +103,50 @@ class ProgressList {
                 if (G.text(G.field(u, "type")) == DataRules.PET_TYPE
                     && G.integer(G.field(u, "flags")) & (1 << DataRules.NO_COLLECTION_BIT) == 0 && G.field(u, "gfx") != null) entry(u, "")
         ];
+
+        return byName(list);
+    }
+
+    /// Mounts as the collection window lists them, by name.
+    public static function mounts():Array<ProgressEntry> {
+        return collectionItems(DataRules.MOUNT_TYPE);
+    }
+
+    /// Gliders as the collection window lists them, by name.
+    public static function gliders():Array<ProgressEntry> {
+        return collectionItems(DataRules.GLIDER_TYPE);
+    }
+
+    // Items of a collection window tab (`CollectionUI.buildListSource`): items with an icon whose collection
+    // type is `type`, by name.
+    static function collectionItems(type:String):Array<ProgressEntry> {
+        var types = [for (t in sheet("itemType")) G.text(G.field(t, "id")) => t];
+
+        return byName([
+            for (i in sheet("item"))
+                if (G.field(i, "gfx") != null && collectionType(G.text(G.field(i, "type")), types) == type) entry(i, "")
+        ]);
+    }
+
+    // The item type itself or the first one it inherits from whose parent is `Collection`, null for none
+    // (`getCollectionType`).
+    static function collectionType(id:String, types:Map<String, Dynamic>):Null<String> {
+        var t = types.get(id);
+
+        while (t != null) {
+            var parent = G.text(G.field(t, "inherit"));
+
+            if (parent == DataRules.COLLECTION_INHERIT) {
+                return G.text(G.field(t, "id"));
+            }
+
+            t = types.get(parent);
+        }
+
+        return null;
+    }
+
+    static function byName(list:Array<ProgressEntry>):Array<ProgressEntry> {
         list.sort((a, b) -> a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
 
         return list;

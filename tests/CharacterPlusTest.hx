@@ -194,6 +194,12 @@ class CharacterPlusTest {
         withDone.achievementsDone = ["EarnGold_1000", "Complete_Rift"];
         check(Snapshots.fromJson(snapshotJson("7", withDone)).get("7").achievementsDone.join(",") == "EarnGold_1000,Complete_Rift", "done ids round trip");
         check(got.zones == null && got.pets == 3, "missing collection value stays null");
+        var collected = sample();
+        collected.mounts = 2;
+        collected.mountsTotal = 95;
+        collected.glidersDone = ["Glider_A"];
+        var c = Snapshots.fromJson(snapshotJson("8", collected)).get("8");
+        check(c.mounts == 2 && c.mountsTotal == 95 && c.gliders == null && c.glidersDone.join(",") == "Glider_A", "mounts and gliders round trip");
         check(back.get("1") == null, "unknown character has no snapshot");
         check(throws(() -> s.set("abc", sample())), "non-integer id refused");
         check(throws(() -> Snapshots.fromJson('{"characters":{"1":{"playTime":5}}}')), "snapshot without savedAt refused");
@@ -247,8 +253,12 @@ class CharacterPlusTest {
         check(SnapshotText.fade(1.25, 1, 0.5) == 0.5 && SnapshotText.fade(3, 1, 0.5) == 0, "fade falls to 0");
         var marked = sample();
         marked.zonesDone = ["z1"];
+        marked.mountsDone = ["m1"];
         check(SnapshotText.done(marked, Zones).join(",") == "z1"
-            && SnapshotText.done(marked, Pets) == null, "done ids per kind, null when not kept");
+            && SnapshotText.done(marked, Mounts).join(",") == "m1"
+            && SnapshotText.done(marked, Pets) == null
+            && SnapshotText.done(marked, Gliders) == null,
+            "done ids per kind, null when not kept");
         check([for (r in card.rows) r.label + "=" + r.value].join("|") == "Rifts completed=4|Jobs learnt=3/6",
             "counts without total become rows, jobs with their total");
         var ordered = sample();
@@ -347,6 +357,17 @@ class CharacterPlusTest {
         check(SnapshotText.newest([older, newer], Achievements) == null, "no list without done ids");
         older.achievementsDone = ["a"];
         check(SnapshotText.newest([older, null, newer], Achievements) == older, "list from the newest snapshot with done ids");
+        newer.mounts = 12;
+        newer.mountsTotal = 95;
+        older.gliders = 4;
+        older.glidersTotal = 71;
+        newer.gliders = 6;
+        newer.glidersTotal = 100;
+        var collection = SnapshotText.account([older, newer]);
+        check([for (b in collection.bars) b.label + "=" + b.value + "/" + b.total].join(",") == "Achievements=103/214,Mounts=12/95,Gliders=6/100"
+            && collection.bars[1].kind == Mounts
+            && collection.bars[2].kind == Gliders,
+            "account mounts and gliders from the newest snapshot that has them");
         var none = SnapshotText.account([null]);
         check(none.characters == "0 of 1" && none.played == null && none.currencies.length == 0 && none.rows.length == 0, "account without stats");
     }
@@ -486,6 +507,13 @@ class CharacterPlusTest {
             + " (data.cdb: "
             + zoneTypes.indexOf("SubLocation")
             + ")");
+        var itemTypes:Array<Dynamic> = sheets.get("itemType").lines;
+
+        for (id in [DataRules.MOUNT_TYPE, DataRules.GLIDER_TYPE]) {
+            check(Lambda.exists(itemTypes, t -> t.id == id
+                && t.inherit == DataRules.COLLECTION_INHERIT), "item type " + id + " is a collection type");
+        }
+
         var units:Array<Dynamic> = sheets.get("unit").lines;
         check(Lambda.exists(units, u -> u.type == DataRules.PET_TYPE), "units of pet type " + DataRules.PET_TYPE + " exist");
         var counters = [for (c in (sheets.get("counter").lines : Array<Dynamic>)) (c.id : String)];

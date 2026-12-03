@@ -37,6 +37,8 @@ enum abstract ProgressKind(String) to String {
     var Achievements = "achievements";
     var CharacterAchievements = "characterAchievements";
     var Pets = "pets";
+    var Mounts = "mounts";
+    var Gliders = "gliders";
 }
 
 /// A progress bar of the stats card, with what it counts for its tooltip.
@@ -100,6 +102,8 @@ class SnapshotText {
     static inline var HELP_CHARACTER_ACHIEVEMENTS = "Achievements this character has unlocked itself.";
     static inline var HELP_ACHIEVEMENTS = "Achievements unlocked on this account by any character.";
     static inline var HELP_PETS = "Pets in this account's collection.";
+    static inline var HELP_MOUNTS = "Mounts in this account's collection.";
+    static inline var HELP_GLIDERS = "Gliders in this account's collection.";
 
     /// The character tab for `s`, times relative to `now` (seconds since 1970); `craftJobs` lists the jobs.
     /// Missing values are left out; a count without a total becomes a row.
@@ -143,7 +147,7 @@ class SnapshotText {
     }
 
     /// The account tab from the snapshots of all characters (null without stats): sums, the best rift, and
-    /// achievements and pets from the newest snapshot.
+    /// achievements and the collection from the newest snapshot.
     public static function account(characters:Array<Null<Snapshot>>):StatsCard {
         var saved = newestFirst([for (s in characters) if (s != null) s]);
         var card:StatsCard = {
@@ -184,6 +188,8 @@ class SnapshotText {
 
         var achievements = Lambda.find(saved, s -> s.achievements != null);
         var pets = Lambda.find(saved, s -> s.pets != null);
+        var mounts = Lambda.find(saved, s -> s.mounts != null);
+        var gliders = Lambda.find(saved, s -> s.gliders != null);
 
         if (achievements != null) {
             progress(card, Achievements, "Achievements", achievements.achievements, achievements.achievementsTotal, HELP_ACHIEVEMENTS);
@@ -191,6 +197,14 @@ class SnapshotText {
 
         if (pets != null) {
             progress(card, Pets, "Pets", pets.pets, pets.petsTotal, HELP_PETS);
+        }
+
+        if (mounts != null) {
+            progress(card, Mounts, "Mounts", mounts.mounts, mounts.mountsTotal, HELP_MOUNTS);
+        }
+
+        if (gliders != null) {
+            progress(card, Gliders, "Gliders", gliders.gliders, gliders.glidersTotal, HELP_GLIDERS);
         }
 
         row(card, "Rifts completed", sum([for (s in saved) s.counters.get(RIFTS)]), null);
@@ -217,6 +231,8 @@ class SnapshotText {
             case Achievements: s.achievementsDone;
             case CharacterAchievements: s.characterAchievementsDone;
             case Pets: s.petsDone;
+            case Mounts: s.mountsDone;
+            case Gliders: s.glidersDone;
         }
     }
 

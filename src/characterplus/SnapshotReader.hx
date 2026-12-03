@@ -171,6 +171,20 @@ class SnapshotReader {
             s.pets = s.petsDone.length;
             s.petsTotal = all.length;
         });
+        part(errors, "mounts", () -> {
+            var owned = collected(app, "mounts");
+            var all = ProgressList.mounts();
+            s.mountsDone = [for (m in all) if (owned.indexOf(m.id) >= 0) m.id];
+            s.mounts = s.mountsDone.length;
+            s.mountsTotal = all.length;
+        });
+        part(errors, "gliders", () -> {
+            var owned = collected(app, "gliders");
+            var all = ProgressList.gliders();
+            s.glidersDone = [for (g in all) if (owned.indexOf(g.id) >= 0) g.id];
+            s.gliders = s.glidersDone.length;
+            s.glidersTotal = all.length;
+        });
         part(errors, "masteries", () -> {
             var learnt = [for (m in G.elements(G.field(p, "skillMasteriesLearnt"))) G.text(m)];
             var all = ProgressList.masteries(G.field(G.field(app, "hero"), "inf"));
@@ -222,7 +236,7 @@ class SnapshotReader {
         return Std.isOfType(value, Float) ? value : null;
     }
 
-    // Ids of one list of the account's collection (e.g. `pets`), counted as `Collection.hasPet`
+    // Ids of one list of the account's collection (`pets`, `mounts`, `gliders`), counted as `Collection.hasPet`
     // and `hasItem` count them: the account's own and those of its shop collection (`shopCollection`).
     static function collected(app:Dynamic, list:String):Array<String> {
         var collection = G.field(account(app), "collection");

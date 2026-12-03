@@ -36,6 +36,11 @@ typedef Snapshot = {
     /// Pets in the account's collection, of `petsTotal` collectable ones.
     ?pets:Int,
     ?petsTotal:Int,
+    /// Mounts and gliders in the account's collection, of the collectable ones.
+    ?mounts:Int,
+    ?mountsTotal:Int,
+    ?gliders:Int,
+    ?glidersTotal:Int,
     /// Masteries the character learnt, of `masteriesTotal` its class has.
     ?masteries:Int,
     ?masteriesTotal:Int,
@@ -44,12 +49,14 @@ typedef Snapshot = {
     /// Level per learnt crafting job id, e.g. `Blacksmith`.
     ?jobs:DynamicAccess<Int>,
     /// Ids of what is done, to mark it in the full lists: explored zones, learnt masteries, achievements of
-    /// the account and of the character, and owned pets (of the account).
+    /// the account and of the character, and owned pets, mounts and gliders (of the account).
     ?zonesDone:Array<String>,
     ?masteriesDone:Array<String>,
     ?achievementsDone:Array<String>,
     ?characterAchievementsDone:Array<String>,
     ?petsDone:Array<String>,
+    ?mountsDone:Array<String>,
+    ?glidersDone:Array<String>,
 }
 
 /// The last snapshot of each character, by `heroID`. No game objects, so it is testable offline.
@@ -115,6 +122,10 @@ class Snapshots {
                 zonesTotal: intOrNull(v.zonesTotal),
                 pets: intOrNull(v.pets),
                 petsTotal: intOrNull(v.petsTotal),
+                mounts: intOrNull(v.mounts),
+                mountsTotal: intOrNull(v.mountsTotal),
+                gliders: intOrNull(v.gliders),
+                glidersTotal: intOrNull(v.glidersTotal),
                 masteries: intOrNull(v.masteries),
                 masteriesTotal: intOrNull(v.masteriesTotal),
                 jobsTotal: intOrNull(v.jobsTotal),
@@ -124,6 +135,8 @@ class Snapshots {
                 achievementsDone: strings(v.achievementsDone),
                 characterAchievementsDone: strings(v.characterAchievementsDone),
                 petsDone: strings(v.petsDone),
+                mountsDone: strings(v.mountsDone),
+                glidersDone: strings(v.glidersDone),
             });
         }
 

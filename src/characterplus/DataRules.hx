@@ -34,4 +34,12 @@ class DataRules {
 
     /// `unit.type` of the units the collection window lists as pets.
     public static inline var PET_TYPE = "Critter";
+
+    /// `itemType.inherit` of the item types the collection window has a tab for (`getCollectionType`).
+    public static inline var COLLECTION_INHERIT = "Collection";
+
+    /// Item types of the collection window's mount and glider tabs.
+    public static inline var MOUNT_TYPE = "Mount";
+
+    public static inline var GLIDER_TYPE = "GearGlider";
 }

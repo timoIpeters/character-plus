@@ -466,7 +466,7 @@ class CharacterPlus {
         var character = snapshot == null ? null : SnapshotText.card(snapshot, Sys.time(), craftJobs());
         statsPanel.showCard(SnapshotText.account(all), character, statsShowAccount, bar -> {
             var source = switch (bar.kind) {
-                case Achievements | Pets: SnapshotText.newest(all, bar.kind);
+                case Achievements | Pets | Mounts | Gliders: SnapshotText.newest(all, bar.kind);
                 case _: snapshot;
             }
             showList(heroInfo, source, bar);
@@ -499,6 +499,8 @@ class CharacterPlus {
                     case Masteries: ProgressList.masteries(ProgressList.classUnit(G.text(G.field(G.field(heroInfo, "header"), "kind"))));
                     case Achievements | CharacterAchievements: ProgressList.achievements();
                     case Pets: ProgressList.pets();
+                    case Mounts: ProgressList.mounts();
+                    case Gliders: ProgressList.gliders();
                 }
                 groups = SnapshotText.groups(entries, done);
             }
