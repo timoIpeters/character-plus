@@ -165,8 +165,7 @@ class SnapshotReader {
             s.zonesTotal = all.length;
         });
         part(errors, "pets", () -> {
-            // Pets belong to the account's collection.
-            var owned = [for (u in G.elements(G.field(G.field(account(app), "collection"), "pets"))) G.text(u)];
+            var owned = collected(app, "pets");
             var all = ProgressList.pets();
             s.petsDone = [for (u in all) if (owned.indexOf(u.id) >= 0) u.id];
             s.pets = s.petsDone.length;
@@ -221,6 +220,18 @@ class SnapshotReader {
         var value:Dynamic = G.field(G.field(progress(app), "stats"), "totalPlayed");
 
         return Std.isOfType(value, Float) ? value : null;
+    }
+
+    // Ids of one list of the account's collection (e.g. `pets`), counted as `Collection.hasPet`
+    // and `hasItem` count them: the account's own and those of its shop collection (`shopCollection`).
+    static function collected(app:Dynamic, list:String):Array<String> {
+        var collection = G.field(account(app), "collection");
+
+        if (collection == null) {
+            throw "no collection";
+        }
+
+        return [for (c in [collection, G.field(collection, "shopCollection")]) for (id in G.elements(G.field(c, list))) G.text(id)];
     }
 
     static function account(app:Dynamic):Dynamic {
