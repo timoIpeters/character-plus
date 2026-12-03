@@ -53,6 +53,9 @@ typedef Snapshot = {
     ?jobs:DynamicAccess<Int>,
     /// Reputation level per discovered faction id, e.g. `Pilgrims`.
     ?reputations:DynamicAccess<Int>,
+    /// Per discovered faction id: the experience in the current level, of `reputationExpNeeded` for the next.
+    ?reputationExp:DynamicAccess<Int>,
+    ?reputationExpNeeded:DynamicAccess<Int>,
     /// Ids of what is done, to mark it in the full lists: explored zones, learnt masteries, achievements of
     /// the account and of the character, and owned pets, mounts and gliders (of the account).
     ?zonesDone:Array<String>,
@@ -140,6 +143,8 @@ class Snapshots {
                 jobsTotal: intOrNull(v.jobsTotal),
                 jobs: v.jobs == null ? null : ints(v.jobs),
                 reputations: v.reputations == null ? null : ints(v.reputations),
+                reputationExp: v.reputationExp == null ? null : ints(v.reputationExp),
+                reputationExpNeeded: v.reputationExpNeeded == null ? null : ints(v.reputationExpNeeded),
                 zonesDone: strings(v.zonesDone),
                 masteriesDone: strings(v.masteriesDone),
                 achievementsDone: strings(v.achievementsDone),

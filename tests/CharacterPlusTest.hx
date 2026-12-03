@@ -378,9 +378,9 @@ class CharacterPlusTest {
 
     static function reputation(now:Float):Void {
         var factions:Array<Faction> = [
-            {id: "Pilgrims", name: "Pilgrims of Merilam", maxLevel: 11},
-            {id: "Riftstalkers", name: "Riftstalkers Sisterhood", maxLevel: 11},
-            {id: "Herald", name: "Heralds Assembly", maxLevel: 8},
+            {id: "Pilgrims", name: "Pilgrims of Merilam", maxLevel: 11, rewards: [for (i in 1...12) "Pilgrims reward " + i]},
+            {id: "Riftstalkers", name: "Riftstalkers Sisterhood", maxLevel: 11, rewards: [for (i in 1...12) "Riftstalkers reward " + i]},
+            {id: "Herald", name: "Heralds Assembly", maxLevel: 8, rewards: []},
         ];
         var s = sample();
         s.reputations = {};
@@ -391,9 +391,25 @@ class CharacterPlusTest {
             f.name + "=" + f.level].join(",") == "Pilgrims of Merilam=Lv. 7/11,Riftstalkers Sisterhood=null,Heralds Assembly=Lv. 8/8",
             "reputation per faction in data order, undiscovered null, level capped at the maximum");
         check(SnapshotText.card(sample(), now, [], factions).reputation.length == 0, "snapshot without reputation has none");
+        var pilgrims = card.reputation[0];
+        var rift = card.reputation[1];
+        var herald = card.reputation[2];
+        check(pilgrims.next == "Next: Lv. 8" && pilgrims.reward == "Pilgrims reward 8" && pilgrims.xp == null,
+            "next level and its reward, no xp without saved experience");
+        check(rift.next == "Next: Lv. 1"
+            && rift.reward == "Riftstalkers reward 1"
+            && rift.xp == null, "undiscovered faction's next reward is level 1");
+        check(herald.next == "Maximum level reached" && herald.reward == null && herald.xp == null, "maximum level has no next reward");
+        s.reputationExp = {};
+        s.reputationExp.set("Pilgrims", 1200);
+        s.reputationExpNeeded = {};
+        s.reputationExpNeeded.set("Pilgrims", 3000);
+        check(SnapshotText.card(s, now, [], factions).reputation[0].xp == "XP: 1,200/3,000", "experience in the current level");
         check(SnapshotText.card(s, now, []).reputation.length == 0, "no factions, no reputation");
         var read = Snapshots.fromJson(snapshotJson("7", s)).get("7");
         check(read.reputations.get("Pilgrims") == 7 && !read.reputations.exists("Riftstalkers"), "reputation levels saved and read");
+        check(read.reputationExp.get("Pilgrims") == 1200
+            && read.reputationExpNeeded.get("Pilgrims") == 3000, "reputation experience saved and read");
         check(Snapshots.fromJson(snapshotJson("7", sample())).get("7").reputations == null, "no reputation stays null");
     }
 

@@ -238,18 +238,26 @@ class SnapshotReader {
                 throw "no progress";
             }
 
-            // The level as the game's reputation window computes it from the faction's experience.
+            // The level and the experience in it as the game's reputation window computes them from the
+            // faction's experience; the window's bar needs `getReputationRequiredXp(level + 1)` for the next.
             var levels:DynamicAccess<Int> = {};
+            var exp:DynamicAccess<Int> = {};
+            var needed:DynamicAccess<Int> = {};
 
             for (f in ProgressList.factions()) {
                 var info = G.call("st.player.Progress", "getReputationInfo", p, [f.id]);
 
                 if (G.field(info, "discovered") == true) {
-                    levels.set(f.id, G.integer(G.field(info, "level")));
+                    var level = G.integer(G.field(info, "level"));
+                    levels.set(f.id, level);
+                    exp.set(f.id, G.integer(G.field(info, "exp")));
+                    needed.set(f.id, G.integer(G.staticCall("st.player.Progress", "getReputationRequiredXp", [level + 1])));
                 }
             }
 
             s.reputations = levels;
+            s.reputationExp = exp;
+            s.reputationExpNeeded = needed;
         });
 
         return s;

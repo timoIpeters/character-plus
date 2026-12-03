@@ -248,15 +248,17 @@ class ProgressList {
     }
 
     /// Factions with reputation, as the game's reputation window lists them: those whose `reputation.maxLevel` is
-    /// above 0, in data order.
+    /// above 0, in data order, with the reward text of each level (`reputation.rewards[].desc`).
     public static function factions():Array<Faction> {
         var list:Array<Faction> = [];
 
         for (f in sheet("faction")) {
-            var maxLevel = G.integer(G.field(G.field(f, "reputation"), "maxLevel"));
+            var reputation = G.field(f, "reputation");
+            var maxLevel = G.integer(G.field(reputation, "maxLevel"));
 
             if (maxLevel > 0) {
-                list.push({id: G.text(G.field(f, "id")), name: name(f), maxLevel: maxLevel});
+                var rewards = [for (r in G.elements(G.field(reputation, "rewards"))) G.text(G.field(r, "desc"))];
+                list.push({id: G.text(G.field(f, "id")), name: name(f), maxLevel: maxLevel, rewards: rewards});
             }
         }
 

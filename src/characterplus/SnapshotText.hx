@@ -26,11 +26,13 @@ typedef ProgressEntry = {
     ?skill:String,
 }
 
-/// A faction with reputation and its highest reputation level (`reputation.maxLevel`).
+/// A faction with reputation, its highest reputation level (`reputation.maxLevel`) and the reward text of each
+/// level from 1 (game markup, may hold `[ref]`s).
 typedef Faction = {
     id:String,
     name:String,
     maxLevel:Int,
+    rewards:Array<String>,
 }
 
 /// A crafting job with the highest level its recipes lead to, null when unknown.
@@ -82,6 +84,11 @@ typedef StatsBar = {
 typedef StatsJob = {
     name:String,
     level:Null<String>,
+    /// A faction's tooltip: the next level ("Next: Lv. 8") or that the maximum is reached, the next level's reward
+    /// (game markup) and the experience in the current level ("XP: 1,200/3,000"). Each null when unknown.
+    ?next:String,
+    ?reward:String,
+    ?xp:String,
 }
 
 /// A label with its value on the right.
@@ -179,17 +186,35 @@ class SnapshotText {
         // Snapshots saved before reputation was kept have none. The game shows a level above the faction's
         // maximum as the maximum (`ReputationDetail`).
         if (s.reputations != null && factions != null) {
-            var levels = s.reputations;
-            card.reputation = [
-                for (f in factions)
-                    {
-                        name: f.name,
-                        level: levels.exists(f.id) ? jobLevel(Std.int(Math.min(levels.get(f.id), f.maxLevel)), f.maxLevel) : null,
-                    }
-            ];
+            card.reputation = [for (f in factions) reputation(f, s)];
         }
 
         return card;
+    }
+
+    // A faction's row: its level, the next level with its reward, and the experience in the current level. An
+    // undiscovered faction's next level is 1.
+    static function reputation(f:Faction, s:Snapshot):StatsJob {
+        var known = s.reputations.exists(f.id);
+        var level = known ? Std.int(Math.min(s.reputations.get(f.id), f.maxLevel)) : 0;
+        var row:StatsJob = {name: f.name, level: known ? jobLevel(level, f.maxLevel) : null};
+
+        if (level >= f.maxLevel) {
+            row.next = "Maximum level reached";
+
+            return row;
+        }
+
+        row.next = "Next: Lv. " + (level + 1);
+        row.reward = f.rewards[level];
+        var exp = s.reputationExp == null ? null : s.reputationExp.get(f.id);
+        var needed = s.reputationExpNeeded == null ? null : s.reputationExpNeeded.get(f.id);
+
+        if (known && exp != null && needed != null) {
+            row.xp = "XP: " + number(exp) + "/" + number(needed);
+        }
+
+        return row;
     }
 
     /// The account tab from the snapshots of all characters (null without stats): sums, the best rift, and

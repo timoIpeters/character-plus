@@ -169,10 +169,17 @@ class StatsPanel {
             var reputation = section("Reputation");
 
             for (f in card.reputation) {
-                if (f.level == null) {
-                    row(reputation, f.name, UNDISCOVERED, MISSING_COLOR, MISSING_FONT);
-                } else {
-                    row(reputation, f.name, f.level);
+                var line = f.level == null ? row(reputation, f.name, UNDISCOVERED, MISSING_COLOR, MISSING_FONT,
+                    true) : row(reputation, f.name, f.level, TEXT_COLOR, SMALL_FONT, true);
+                // The reward is game markup; the game resolves its `[ref]`s.
+                var lines = [
+                    for (l in [f.next == null ? null : escape(f.next), f.reward, f.xp == null ? null : escape(f.xp)])
+                        if (l != null && l != "") l
+                ];
+
+                if (lines.length > 0) {
+                    // A blank line between the parts, so the next level, the reward and the XP read as three.
+                    G.call("ui.UIElement", "setDefaultTip", line, [escape(f.name), lines.join("<br/><br/>")]);
                 }
             }
         }
@@ -390,13 +397,15 @@ class StatsPanel {
         G.call("h2d.Object", "set_visible", panel, [true]);
     }
 
-    // A label with its value on the right.
-    function row(parent:Dynamic, label:String, value:String, valueColor = TEXT_COLOR, valueFont = SMALL_FONT):Void {
-        var line = flow(parent, "Stack");
+    // A label with its value on the right. `interactive` makes it a UI element, which can hold a tooltip.
+    function row(parent:Dynamic, label:String, value:String, valueColor = TEXT_COLOR, valueFont = SMALL_FONT, interactive = false):Dynamic {
+        var line = interactive ? element(parent, "Stack", 0) : flow(parent, "Stack");
         G.call("h2d.Flow", "set_minWidth", line, [CONTENT_WIDTH]);
         text(line, escape(label), TEXT_COLOR, SMALL_FONT);
         var right = text(line, escape(value), valueColor, valueFont);
         G.set(G.call("h2d.Flow", "getProperties", line, [right]), "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
+
+        return line;
     }
 
     // A thin line (unless it is the first section), a heading in the serif of window titles and the flow
