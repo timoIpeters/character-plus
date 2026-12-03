@@ -152,18 +152,20 @@ class ProgressList {
         return list;
     }
 
-    /// Masteries of a class's skills (`unit.skills`, the class's unit data), under their skill's name.
+    /// Masteries of a class's skills (`unit.skills`, the class's unit data), under their skill's name, each with
+    /// its skill's id.
     public static function masteries(unit:Dynamic):Array<ProgressEntry> {
         var skills = G.field(G.staticField("Data", "skill"), "byId");
         var list = [];
 
         for (s in G.elements(G.field(unit, "skills"))) {
-            var skill = G.call("haxe.ds.StringMap", "get", skills, [G.text(G.field(s, "skill"))]);
+            var skillId = G.text(G.field(s, "skill"));
+            var skill = G.call("haxe.ds.StringMap", "get", skills, [skillId]);
 
             for (m in G.elements(G.field(skill, "mastery"))) {
                 var title = G.field(G.field(m, "text"), "name");
                 var id = G.text(G.field(m, "id"));
-                list.push({id: id, name: Std.isOfType(title, String) ? title : id, group: name(skill)});
+                list.push({id: id, name: Std.isOfType(title, String) ? title : id, group: name(skill), skill: skillId});
             }
         }
 

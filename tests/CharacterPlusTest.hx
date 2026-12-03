@@ -260,6 +260,19 @@ class CharacterPlusTest {
             && noted[0].entries[0].item == "a"
             && noted[0].entries[0].tip.join("|") == "Source: Recipe item",
             "missing entries keep their icon, item and tooltip");
+        var skillGroups = SnapshotText.groups([
+            {id: "m1", name: "Swift", group: "Slash", skill: "Slash"},
+            {id: "m2", name: "Heavy", group: "Slash", skill: "Slash"},
+            {id: "z", name: "Zone", group: "Region"},
+        ], ["m1"]);
+        var open = SnapshotText.missing(skillGroups);
+        check(skillGroups[0].skill == "Slash"
+            && skillGroups[0].entries[0].mastery == "m1"
+            && skillGroups[1].skill == null
+            && skillGroups[1].entries[0].mastery == null
+            && open[0].skill == "Slash"
+            && open[0].entries[0].mastery == "m2",
+            "mastery groups keep their skill, entries their mastery");
         check(card.bars[0].kind == CharacterAchievements && card.characters == null, "character bar kind, no character count");
         accountCard();
         jobs(now);

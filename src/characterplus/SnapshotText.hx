@@ -21,6 +21,9 @@ typedef ProgressEntry = {
     ?item:String,
     /// Tooltip lines, below the item's tooltip when there is one.
     ?tip:Array<String>,
+    /// The skill a mastery belongs to: its heading shows the skill's game tooltip, the entry the tooltip of
+    /// mastery `id`.
+    ?skill:String,
 }
 
 /// A crafting job with the highest level its recipes lead to, null when unknown.
@@ -33,12 +36,16 @@ typedef CraftJob = {
 /// A heading of a progress list with its entries, each marked done or not.
 typedef ProgressGroup = {
     title:String,
+    /// The skill whose game tooltip the heading shows.
+    ?skill:String,
     entries:Array<{
         name:String,
         done:Bool,
         ?icon:String,
         ?item:String,
-        ?tip:Array<String>
+        ?tip:Array<String>,
+        /// The mastery whose game tooltip the entry shows.
+        ?mastery:String
     }>,
 }
 
@@ -262,12 +269,19 @@ class SnapshotText {
             var group = byTitle.get(e.group);
 
             if (group == null) {
-                group = {title: e.group, entries: []};
+                group = {title: e.group, skill: e.skill, entries: []};
                 byTitle.set(e.group, group);
                 result.push(group);
             }
 
-            group.entries.push({name: e.name, done: done.indexOf(e.id) >= 0, icon: e.icon, item: e.item, tip: e.tip});
+            group.entries.push({
+                name: e.name,
+                done: done.indexOf(e.id) >= 0,
+                icon: e.icon,
+                item: e.item,
+                tip: e.tip,
+                mastery: e.skill == null ? null : e.id,
+            });
         }
 
         return result;
@@ -286,7 +300,7 @@ class SnapshotText {
             var open = [for (e in g.entries) if (!e.done) e];
 
             if (open.length > 0) {
-                result.push({title: g.title, entries: open});
+                result.push({title: g.title, skill: g.skill, entries: open});
             }
         }
 

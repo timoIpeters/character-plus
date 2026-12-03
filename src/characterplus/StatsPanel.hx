@@ -246,11 +246,17 @@ class StatsPanel {
             if (group.title != "") {
                 // A heading on a light band, so it stands apart from its entries. Game names keep their
                 // `[ref]`s, which the game resolves (e.g. a region's name).
-                var heading = flow(block, "Stack");
+                // A skill's heading is a UI element, which can hold the skill's tooltip.
+                var heading = group.skill != null ? element(block, "Stack", 0) : flow(block, "Stack");
                 G.call("h2d.Flow", "set_minWidth", heading, [LIST_ROW_WIDTH]);
                 G.call("h2d.Flow", "set_backgroundTile", heading, [G.staticCall("h2d.Tile", "fromColor", [MUTED_COLOR, 1, 1, BAND_ALPHA])]);
                 pad(heading, BAND_PADDING_X, BAND_PADDING_Y);
                 text(heading, gameText(group.title), TEXT_COLOR, HEADING_FONT);
+
+                if (group.skill != null) {
+                    skillTip(heading, group.skill);
+                }
+
                 var got = Lambda.count(group.entries, e -> e.done);
                 var count = missingOnly ? group.entries.length + " missing" : got + "/" + group.entries.length;
                 right(heading, text(heading, escape(count), TEXT_COLOR, SMALL_FONT));
@@ -268,7 +274,9 @@ class StatsPanel {
                 // A missing entry's icon (the recipe item that teaches it) sits left of its dot.
                 var dot = e.done ? "●" : e.icon == null ? "○" : '<img src="/item/' + escape(e.icon) + '"/> ○';
 
-                if (e.item != null) {
+                if (e.mastery != null) {
+                    masteryTip(row, group.skill, e.mastery);
+                } else if (e.item != null) {
                     itemTip(row, e.item, e.tip == null ? [] : e.tip);
                 } else if (!e.done && e.tip != null) {
                     tip(row, e.name, e.tip);
@@ -497,16 +505,76 @@ class StatsPanel {
                 } catch (e:Dynamic) {
                     Log.once("item tip", "stats panel item tooltip: " + Std.string(e));
 
-                    try {
-                        var name = G.field(G.field(item, "texts"), "name");
-
-                        return G.create("ui.SimpleTip", [escape(Std.isOfType(name, String) ? name : id), markup, null]);
-                    } catch (e:Dynamic) {
-                        return null;
-                    }
+                    return simpleTip(G.field(G.field(item, "texts"), "name"), id, markup);
                 }
             }
         ]);
+    }
+
+    // The game's skill tooltip at rank 1, as the character window's skill descriptor shows it (a `TipSkill`),
+    // built by `Tooltip.fromSkill` without a unit or skill instance. A plain tooltip with the skill's name takes
+    // its place when the game can't build it.
+    function skillTip(element:Dynamic, id:String):Void {
+        var skill = gameSkill(id);
+
+        if (skill == null) {
+            return;
+        }
+
+        G.call("ui.UIElement", "set_getTip", element, [
+            () -> {
+                try {
+                    return G.staticCall("ui.Tooltip", "fromSkill", [{inf: skill, rank: 1}, null, null]);
+                } catch (e:Dynamic) {
+                    Log.once("skill tip", "stats panel skill tooltip: " + Std.string(e));
+
+                    return simpleTip(G.field(G.field(skill, "texts"), "name"), id, "");
+                }
+            }
+        ]);
+    }
+
+    // The game's mastery tooltip, as the character window's mastery icons build it (`HeroSkillDescriptor`): its
+    // name, the text of `HText.skillMastery` for the skill without an instance, its icon and the "Mastery" type
+    // line. The toggle key the game adds there is left out.
+    function masteryTip(element:Dynamic, skillId:String, id:String):Void {
+        var skill = gameSkill(skillId);
+        var mastery = Lambda.find(G.elements(G.field(skill, "mastery")), m -> G.text(G.field(m, "id")) == id);
+
+        if (mastery == null) {
+            return;
+        }
+
+        var name = G.field(G.field(mastery, "text"), "name");
+        G.call("ui.UIElement", "set_getTip", element, [
+            () -> {
+                try {
+                    var desc = G.staticCall("HText", "skillMastery", [{inf: skill}, id, null, null]);
+                    var tip = G.create("ui.SimpleTip", [name, desc, null]);
+                    G.call("ui.SimpleTip", "setIcon", tip, [G.staticCall("lib.ExtensionsUI", "toTile", [G.field(mastery, "gfx")])]);
+                    G.call("ui.SimpleTip", "setType", tip, [G.staticCall("HText", "itemTypeById", ["Mastery", null, null])]);
+
+                    return tip;
+                } catch (e:Dynamic) {
+                    Log.once("mastery tip", "stats panel mastery tooltip: " + Std.string(e));
+
+                    return simpleTip(name, id, "");
+                }
+            }
+        ]);
+    }
+
+    static function gameSkill(id:String):Dynamic {
+        return G.call("haxe.ds.StringMap", "get", G.field(G.staticField("Data", "skill"), "byId"), [id]);
+    }
+
+    // A plain game tooltip titled with the game name `name` (its id when it has none), null when even that fails.
+    function simpleTip(name:Dynamic, id:String, markup:String):Dynamic {
+        try {
+            return G.create("ui.SimpleTip", [Std.isOfType(name, String) ? name : escape(id), markup, null]);
+        } catch (e:Dynamic) {
+            return null;
+        }
     }
 
     // `TipItem.init` reads the hero without a null check for each of the item's `aptitudes`
