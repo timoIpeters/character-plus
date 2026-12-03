@@ -28,6 +28,8 @@ typedef ProgressEntry = {
     ?tipSkill:String,
     /// Text in place of the missing entry's hollow dot, e.g. "Soon".
     ?mark:String,
+    /// A pet (its unit id) whose portrait, name and description the entry's tooltip shows.
+    ?pet:String,
 }
 
 /// A faction with reputation, its highest reputation level (`reputation.maxLevel`) and the reward text of each
@@ -61,7 +63,8 @@ typedef ProgressGroup = {
         ?mastery:String,
         /// A skill whose game tooltip the entry shows.
         ?tipSkill:String,
-        ?mark:String
+        ?mark:String,
+        ?pet:String
     }>,
 }
 
@@ -348,6 +351,7 @@ class SnapshotText {
                 mastery: e.skill == null ? null : e.id,
                 tipSkill: e.tipSkill,
                 mark: e.mark,
+                pet: e.pet,
             });
         }
 

@@ -96,13 +96,18 @@ class ProgressList {
     }
 
     /// Pets as the collection window lists them: critters without the `NoCollection` flag that have an icon,
-    /// by name.
+    /// by name, each with a tooltip like the window's preview.
     public static function pets():Array<ProgressEntry> {
-        var list = [
-            for (u in sheet("unit"))
-                if (G.text(G.field(u, "type")) == DataRules.PET_TYPE
-                    && G.integer(G.field(u, "flags")) & (1 << DataRules.NO_COLLECTION_BIT) == 0 && G.field(u, "gfx") != null) entry(u, "")
-        ];
+        var list = [];
+
+        for (u in sheet("unit")) {
+            if (G.text(G.field(u, "type")) == DataRules.PET_TYPE
+                && G.integer(G.field(u, "flags")) & (1 << DataRules.NO_COLLECTION_BIT) == 0 && G.field(u, "gfx") != null) {
+                var e = entry(u, "");
+                e.pet = e.id;
+                list.push(e);
+            }
+        }
 
         return byName(list);
     }

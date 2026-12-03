@@ -281,6 +281,9 @@ class CharacterPlusTest {
         ], []);
         check(upcoming[0].entries[0].mark == "Soon" && upcoming[0].entries[0].tip.join("|") == "Not yet available in the game.",
             "upcoming entries keep their mark and tooltip line");
+        var petGroups = SnapshotText.groups([{id: "Rabbit_Yellow", name: "Buttontail", group: "", pet: "Rabbit_Yellow"}], ["Rabbit_Yellow"]);
+        check(petGroups[0].entries[0].pet == "Rabbit_Yellow"
+            && petGroups[0].entries[0].done, "pet entries keep their unit for the tooltip");
         check(SnapshotText.recipeTip(true, 4).join("|") == "Source: Recipe item|Recipe: Lv. 4"
             && SnapshotText.recipeTip(false, 6).join("|") == "Source: Automatic|Recipe: Lv. 6",
             "recipe tooltips");

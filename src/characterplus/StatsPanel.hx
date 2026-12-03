@@ -323,6 +323,8 @@ class StatsPanel {
 
                 if (e.mastery != null) {
                     masteryTip(row, group.skill, e.mastery);
+                } else if (e.pet != null) {
+                    petTip(row, e.pet);
                 } else if (e.tipSkill != null) {
                     skillTip(row, e.tipSkill, e.tip == null ? [] : e.tip);
                 } else if (e.item != null) {
@@ -686,6 +688,34 @@ class StatsPanel {
                     Log.once("mastery tip", "stats panel mastery tooltip: " + Std.string(e));
 
                     return simpleTip(name, id, "");
+                }
+            }
+        ]);
+    }
+
+    // A pet's tooltip with what the collection window's preview shows for an owned pet
+    // (`CollectionUI`): its portrait, its name (`HText.unit` without a kind) and its description
+    // (`HText.unit` with `Desc`). The game has no tooltip of its own for pets.
+    function petTip(element:Dynamic, id:String):Void {
+        var unit = G.call("haxe.ds.StringMap", "get", G.field(G.staticField("Data", "unit"), "byId"), [id]);
+
+        if (unit == null) {
+            return;
+        }
+
+        G.call("ui.UIElement", "set_getTip", element, [
+            () -> {
+                try {
+                    var name = G.staticCall("HText", "unit", [unit, null]);
+                    var desc = G.staticCall("HText", "unit", [unit, G.enumValue("ETextKind", "Desc")]);
+                    var tip = G.create("ui.SimpleTip", [name, desc == null ? "" : desc, null]);
+                    G.call("ui.SimpleTip", "setIcon", tip, [G.staticCall("lib.ExtensionsUI", "toTile", [G.field(unit, "gfx")])]);
+
+                    return tip;
+                } catch (e:Dynamic) {
+                    Log.once("pet tip", "stats panel pet tooltip: " + Std.string(e));
+
+                    return simpleTip(G.field(G.field(unit, "texts"), "name"), id, "");
                 }
             }
         ]);
