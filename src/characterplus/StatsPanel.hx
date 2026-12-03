@@ -261,21 +261,16 @@ class StatsPanel {
 
         // Below the title, so a long title never runs into them: the filter on the left, the count on the right,
         // in the column of the group counts below (the row is as wide as the list's rows, left of the
-        // scrollbar). In "Missing" mode the count reads like theirs, "N missing".
+        // scrollbar). In "Missing" mode the counts are missing/all.
         var status = flow(content, "Stack");
         G.call("h2d.Flow", "set_minWidth", status, [LIST_ROW_WIDTH]);
         // The group counts and dots sit inside the band's padding; so does this count.
         G.call("h2d.Flow", "set_paddingRight", status, [BAND_PADDING_X]);
-        var countText = missingOnly ? SnapshotText.number(bar.total - bar.value) + " missing" : SnapshotText.number(bar.value)
-            + "/"
-            + SnapshotText.number(bar.total);
-        // The count and the search field left of it, right-aligned together, so the field never runs into it.
-        var right = flow(status, "Horizontal", SEARCH_GAP);
-        G.call("h2d.Flow", "set_verticalAlign", right, [G.enumValue("h2d.FlowAlign", "Middle")]);
-        var rightProps = G.call("h2d.Flow", "getProperties", status, [right]);
-        G.set(rightProps, "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
-        G.set(rightProps, "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
-        var count = text(right, escape(countText), TEXT_COLOR, SMALL_FONT);
+        var countText = SnapshotText.number(missingOnly ? bar.total - bar.value : bar.value) + "/" + SnapshotText.number(bar.total);
+        var count = text(status, escape(countText), TEXT_COLOR, SMALL_FONT);
+        var countProps = G.call("h2d.Flow", "getProperties", status, [count]);
+        G.set(countProps, "horizontalAlign", G.enumValue("h2d.FlowAlign", "Right"));
+        G.set(countProps, "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
 
         if (groups == null) {
             text(content, escape(NO_LIST), TEXT_COLOR, SMALL_FONT);
@@ -283,14 +278,14 @@ class StatsPanel {
         }
 
         // A switch of two chips, "All" and "Missing", in the light band of the list headings; the active one
-        // darker with dark text. Clicking the other one switches.
-        var filter = flow(status, "Horizontal", CHIP_GAP);
+        // darker with dark text. Clicking the other one switches. The search field follows them.
+        var left = flow(status, "Horizontal", SEARCH_GAP);
+        G.call("h2d.Flow", "set_verticalAlign", left, [G.enumValue("h2d.FlowAlign", "Middle")]);
+        G.set(G.call("h2d.Flow", "getProperties", status, [left]), "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
+        var filter = flow(left, "Horizontal", CHIP_GAP);
         chip(filter, "All", !missingOnly, onToggle);
         chip(filter, "Missing", missingOnly, onToggle);
-        G.set(G.call("h2d.Flow", "getProperties", status, [filter]), "verticalAlign", G.enumValue("h2d.FlowAlign", "Middle"));
-        var search = G.component("search-input", right, [SEARCH_HINT]);
-        // Adding the count again moves it after the field.
-        G.call("h2d.Object", "addChild", right, [count]);
+        var search = G.component("search-input", left, [SEARCH_HINT]);
         var box = G.field(search, "input");
         styleSearch(box);
         // Fixed in both directions: the inner `input-box` has `fill-width` and `fill-height` and would take all the
@@ -366,7 +361,7 @@ class StatsPanel {
                 }
 
                 var got = Lambda.count(group.entries, e -> e.done);
-                var count = missingOnly ? group.entries.length + " missing" : got + "/" + group.entries.length;
+                var count = missingOnly ? group.entries.length + "/" + group.total : got + "/" + group.entries.length;
                 right(heading, text(heading, escape(count), TEXT_COLOR, SMALL_FONT));
             }
 

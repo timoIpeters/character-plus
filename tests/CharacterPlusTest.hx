@@ -323,7 +323,7 @@ class CharacterPlusTest {
         check(grouped.length == 2 && grouped[0].title == "Meridion" && grouped[1].title == "Enripit", "groups in order of first appearance");
         check(grouped[0].entries.length == 2 && !grouped[0].entries[0].done && grouped[0].entries[1].done, "entries marked done by id");
         var open = SnapshotText.missing(SnapshotText.groups(entries, ["b", "c"]));
-        check(open.length == 1 && open[0].title == "Meridion" && open[0].entries.length == 1 && open[0].entries[0].name == "Shore",
+        check(open.length == 1 && open[0].title == "Meridion" && open[0].total == 2 && open[0].entries.length == 1 && open[0].entries[0].name == "Shore",
             "missing only: done entries and complete groups left out");
         check(SnapshotText.matches("Skylight Tower", "")
             && SnapshotText.matches("Skylight Tower", "tow  SKY")

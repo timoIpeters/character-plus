@@ -53,6 +53,8 @@ typedef ProgressGroup = {
     title:String,
     /// The skill whose game tooltip the heading shows.
     ?skill:String,
+    /// The number of entries of the full group, when `entries` holds only the missing ones.
+    ?total:Int,
     entries:Array<{
         name:String,
         done:Bool,
@@ -394,7 +396,7 @@ class SnapshotText {
             var open = [for (e in g.entries) if (!e.done) e];
 
             if (open.length > 0) {
-                result.push({title: g.title, skill: g.skill, entries: open});
+                result.push({title: g.title, skill: g.skill, total: g.entries.length, entries: open});
             }
         }
 
