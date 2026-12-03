@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Pets count the ones from the shop collection too, like the game's collection window.
+- Pressing Enter to confirm an alias or tag no longer logs into the selected character.
 
 ## [2.0.1] - 2026-12-03
 

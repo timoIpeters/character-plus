@@ -47,6 +47,8 @@ class CharacterPlus {
     static inline var CONFIG_CHANGED = "better-mod-settings/config-changed/";
     static inline var ALIAS_MAX = 16;
     static inline var TAG_MAX = 10;
+    // How long the play button stays disabled after a text dialog closes.
+    static inline var PLAY_BLOCK_SECONDS = 0.3;
     // Text color of `context-menu.game-context-menu text` in the game's CSS.
     static inline var MENU_TEXT = 0x4A413C;
 
@@ -762,17 +764,50 @@ class CharacterPlus {
     // Opens the game's text dialog and stores the confirmed text with `save`.
     static function editText(slot:Dynamic, title:String, description:String, current:Null<String>, max:Int, id:String, save:String->Void):Void {
         var ui = G.call("ui.BaseElement", "get_baseUI", slot);
+        var unblock = blockPlay();
         var dialog = G.call("ui.BaseUI", "displayTextInputDialog", ui, [
             title,
             description,
             current == null ? "" : current,
-            (value:Dynamic) -> change(id, () -> save(G.text(value))),
-            () -> {}
+            (value:Dynamic) -> {
+                unblock();
+                change(id, () -> save(G.text(value)));
+            },
+            unblock
         ]);
         var input = G.field(G.field(dialog, "input"), "input");
         G.set(input, "maxCharacters", max);
         // Cursor after the current text.
         G.set(input, "cursorIndex", current == null ? 0 : current.length);
+    }
+
+    // Disables the play button until the returned function is called and `PLAY_BLOCK_SECONDS` have passed: Enter
+    // confirms a text dialog, and the same key press would otherwise press the play button and log in. The game
+    // sets the button's `enable` from its `checkEnable` every frame, so that function is replaced meanwhile.
+    static function blockPlay():Void->Void {
+        var play = screen == null ? null : G.field(screen, "playButton");
+
+        if (play == null) {
+            return () -> {};
+        }
+
+        var check = G.field(play, "checkEnable");
+        G.call("ui.UIElement", "set_checkEnable", play, [() -> false]);
+
+        return () -> {
+            var start = haxe.Timer.stamp();
+            G.call("ui.UIElement", "waitUntil", play, [
+                (_:Float) -> {
+                    if (haxe.Timer.stamp() - start < PLAY_BLOCK_SECONDS) {
+                        return false;
+                    }
+
+                    G.call("ui.UIElement", "set_checkEnable", play, [check]);
+
+                    return true;
+                }
+            ]);
+        };
     }
 
     // Escapes text for `ui.comp.FmtText` so it shows as typed: XML, `[` `]` (reference tags), `$` (`$icon(…)`).
