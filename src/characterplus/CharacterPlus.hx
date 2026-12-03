@@ -46,7 +46,7 @@ class CharacterPlus {
     // Published by Better Mod Settings after it saved a mod's config.json.
     static inline var CONFIG_CHANGED = "better-mod-settings/config-changed/";
     static inline var ALIAS_MAX = 16;
-    static inline var TAG_MAX = 6;
+    static inline var TAG_MAX = 10;
     // Text color of `context-menu.game-context-menu text` in the game's CSS.
     static inline var MENU_TEXT = 0x4A413C;
 

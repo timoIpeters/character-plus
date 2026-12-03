@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - No game version limit: the mod stays enabled after game updates.
+- Tags can be up to 10 characters long instead of 6.
 
 ### Fixed
 
