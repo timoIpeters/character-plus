@@ -200,6 +200,14 @@ class CharacterPlusTest {
         collected.glidersDone = ["Glider_A"];
         var c = Snapshots.fromJson(snapshotJson("8", collected)).get("8");
         check(c.mounts == 2 && c.mountsTotal == 95 && c.gliders == null && c.glidersDone.join(",") == "Glider_A", "mounts and gliders round trip");
+        var crafted = sample();
+        crafted.recipes = 2;
+        crafted.recipesTotal = 291;
+        crafted.recipesDone = ["HonedCopperPlate", "Potion_Health"];
+        var r = Snapshots.fromJson(snapshotJson("9", crafted)).get("9");
+        check(r.recipes == 2
+            && r.recipesTotal == 291
+            && r.recipesDone.join(",") == "HonedCopperPlate,Potion_Health", "recipes round trip");
         check(back.get("1") == null, "unknown character has no snapshot");
         check(throws(() -> s.set("abc", sample())), "non-integer id refused");
         check(throws(() -> Snapshots.fromJson('{"characters":{"1":{"playTime":5}}}')), "snapshot without savedAt refused");
@@ -232,6 +240,25 @@ class CharacterPlusTest {
         check(card.currencies.length == 2, "currencies without amount or stats left out");
         check(card.bars.length == 1 && card.bars[0].label == "Achievements" && card.bars[0].value == 40 && card.bars[0].total == 214,
             "character achievements against all achievements");
+        var learning = sample();
+        learning.recipes = 120;
+        learning.recipesTotal = 291;
+        var recipeBars = SnapshotText.card(learning, now).bars;
+        check(recipeBars.length == 2 && recipeBars[1].kind == Recipes && recipeBars[1].label == "Recipes" && recipeBars[1].value == 120
+            && recipeBars[1].total == 291,
+            "recipes bar after achievements");
+        check(SnapshotText.recipeTip(true, 4) == "Learnt from a recipe item. Recipe level 4."
+            && SnapshotText.recipeTip(false, 6) == "Learnt automatically. Recipe level 6.",
+            "recipe tooltips");
+        var noted = SnapshotText.missing(SnapshotText.groups([
+            {id: "a", name: "Plate", group: "Blacksmith", icon: "Recipe_Plate", tip: "Learnt from a recipe item."},
+            {id: "b", name: "Sword", group: "Blacksmith"},
+        ], ["b"]));
+        check(noted.length == 1
+            && noted[0].entries.length == 1
+            && noted[0].entries[0].icon == "Recipe_Plate"
+            && noted[0].entries[0].tip == "Learnt from a recipe item.",
+            "missing entries keep their icon and tooltip");
         check(card.bars[0].kind == CharacterAchievements && card.characters == null, "character bar kind, no character count");
         accountCard();
         jobs(now);
@@ -257,7 +284,8 @@ class CharacterPlusTest {
         check(SnapshotText.done(marked, Zones).join(",") == "z1"
             && SnapshotText.done(marked, Mounts).join(",") == "m1"
             && SnapshotText.done(marked, Pets) == null
-            && SnapshotText.done(marked, Gliders) == null,
+            && SnapshotText.done(marked, Gliders) == null
+            && SnapshotText.done(marked, Recipes) == null,
             "done ids per kind, null when not kept");
         check([for (r in card.rows) r.label + "=" + r.value].join("|") == "Rifts completed=4|Jobs learnt=3/6",
             "counts without total become rows, jobs with their total");

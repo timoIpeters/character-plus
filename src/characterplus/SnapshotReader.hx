@@ -192,6 +192,25 @@ class SnapshotReader {
             s.masteries = s.masteriesDone.length;
             s.masteriesTotal = all.length;
         });
+        part(errors, "recipes", () -> {
+            // Each learnt job keeps its learnt recipes, automatic ones included (`iterRecipesLearnt`); the
+            // craft window lists exactly these (`getAvailableJobCrafts`).
+            var specialization = G.field(G.field(app, "hero"), "specialization");
+
+            if (specialization == null) {
+                throw "no specialization";
+            }
+
+            var learnt = [
+                for (j in G.elements(G.field(specialization, "jobs")))
+                    for (c in G.elements(G.field(j, "learnedCrafts")))
+                        G.text(c)
+            ];
+            var all = ProgressList.recipes();
+            s.recipesDone = [for (r in all) if (learnt.indexOf(r.id) >= 0) r.id];
+            s.recipes = s.recipesDone.length;
+            s.recipesTotal = all.length;
+        });
         part(errors, "jobs", () -> {
             var craft = [for (j in ProgressList.craftJobs()) j.id];
             s.jobsTotal = craft.length;

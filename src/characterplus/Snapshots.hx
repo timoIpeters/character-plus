@@ -44,6 +44,9 @@ typedef Snapshot = {
     /// Masteries the character learnt, of `masteriesTotal` its class has.
     ?masteries:Int,
     ?masteriesTotal:Int,
+    /// Recipes the character learnt, of `recipesTotal` recipes of all crafting jobs.
+    ?recipes:Int,
+    ?recipesTotal:Int,
     /// Crafting jobs there are; the learnt ones are the counter `Jobs_NbLearnt`.
     ?jobsTotal:Int,
     /// Level per learnt crafting job id, e.g. `Blacksmith`.
@@ -57,6 +60,8 @@ typedef Snapshot = {
     ?petsDone:Array<String>,
     ?mountsDone:Array<String>,
     ?glidersDone:Array<String>,
+    /// Learnt recipes, by the id of the item they make.
+    ?recipesDone:Array<String>,
 }
 
 /// The last snapshot of each character, by `heroID`. No game objects, so it is testable offline.
@@ -128,6 +133,8 @@ class Snapshots {
                 glidersTotal: intOrNull(v.glidersTotal),
                 masteries: intOrNull(v.masteries),
                 masteriesTotal: intOrNull(v.masteriesTotal),
+                recipes: intOrNull(v.recipes),
+                recipesTotal: intOrNull(v.recipesTotal),
                 jobsTotal: intOrNull(v.jobsTotal),
                 jobs: v.jobs == null ? null : ints(v.jobs),
                 zonesDone: strings(v.zonesDone),
@@ -137,6 +144,7 @@ class Snapshots {
                 petsDone: strings(v.petsDone),
                 mountsDone: strings(v.mountsDone),
                 glidersDone: strings(v.glidersDone),
+                recipesDone: strings(v.recipesDone),
             });
         }
 

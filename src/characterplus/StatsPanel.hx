@@ -262,7 +262,13 @@ class StatsPanel {
                 pad(row, BAND_PADDING_X, 0);
                 G.call("h2d.Flow", "set_paddingLeft", row, [ENTRY_INDENT]);
                 text(row, gameText(e.name), e.done ? TEXT_COLOR : MISSING_COLOR, e.done ? SMALL_FONT : MISSING_FONT);
-                var dot = e.done ? "●" : "○";
+                // A missing entry's icon (the recipe item that teaches it) sits left of its dot.
+                var dot = e.done ? "●" : e.icon == null ? "○" : '<img src="/item/' + escape(e.icon) + '"/> ○';
+
+                if (!e.done && e.tip != null) {
+                    tip(row, e.name, [e.tip]);
+                }
+
                 var color = e.done ? BAR_COLOR : MISSING_COLOR;
                 var mark = text(row, dot, color, SMALL_FONT);
                 right(row, mark);

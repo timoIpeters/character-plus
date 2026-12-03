@@ -15,6 +15,10 @@ typedef ProgressEntry = {
     id:String,
     name:String,
     group:String,
+    /// While the entry is missing: an item whose icon marks it (e.g. the recipe item that teaches it) and a
+    /// tooltip text.
+    ?icon:String,
+    ?tip:String,
 }
 
 /// A crafting job with the highest level its recipes lead to, null when unknown.
@@ -27,7 +31,12 @@ typedef CraftJob = {
 /// A heading of a progress list with its entries, each marked done or not.
 typedef ProgressGroup = {
     title:String,
-    entries:Array<{name:String, done:Bool}>,
+    entries:Array<{
+        name:String,
+        done:Bool,
+        ?icon:String,
+        ?tip:String
+    }>,
 }
 
 /// The progress bars, by what they count.
@@ -39,6 +48,7 @@ enum abstract ProgressKind(String) to String {
     var Pets = "pets";
     var Mounts = "mounts";
     var Gliders = "gliders";
+    var Recipes = "recipes";
 }
 
 /// A progress bar of the stats card, with what it counts for its tooltip.
@@ -104,6 +114,7 @@ class SnapshotText {
     static inline var HELP_PETS = "Pets in this account's collection.";
     static inline var HELP_MOUNTS = "Mounts in this account's collection.";
     static inline var HELP_GLIDERS = "Gliders in this account's collection.";
+    static inline var HELP_RECIPES = "Crafting recipes this character has learnt, of all crafting jobs.";
 
     /// The character tab for `s`, times relative to `now` (seconds since 1970); `craftJobs` lists the jobs.
     /// Missing values are left out; a count without a total becomes a row.
@@ -129,6 +140,7 @@ class SnapshotText {
         progress(card, Zones, "Zones", s.zones, s.zonesTotal, HELP_ZONES);
         progress(card, Masteries, "Masteries", s.masteries, s.masteriesTotal, HELP_MASTERIES);
         progress(card, CharacterAchievements, "Achievements", s.characterAchievements, s.achievementsTotal, HELP_CHARACTER_ACHIEVEMENTS);
+        progress(card, Recipes, "Recipes", s.recipes, s.recipesTotal, HELP_RECIPES);
         row(card, "Rifts completed", s.counters.get(RIFTS), null);
         row(card, "Most gates in one rift", s.counters.get(GATES), null);
 
@@ -233,6 +245,7 @@ class SnapshotText {
             case Pets: s.petsDone;
             case Mounts: s.mountsDone;
             case Gliders: s.glidersDone;
+            case Recipes: s.recipesDone;
         }
     }
 
@@ -251,10 +264,15 @@ class SnapshotText {
                 result.push(group);
             }
 
-            group.entries.push({name: e.name, done: done.indexOf(e.id) >= 0});
+            group.entries.push({name: e.name, done: done.indexOf(e.id) >= 0, icon: e.icon, tip: e.tip});
         }
 
         return result;
+    }
+
+    /// Tooltip of a missing recipe: learnt from a recipe item or automatically; `level` is the recipe's.
+    public static function recipeTip(fromItem:Bool, level:Int):String {
+        return (fromItem ? "Learnt from a recipe item." : "Learnt automatically.") + " Recipe level " + level + ".";
     }
 
     /// Only the missing entries of `groups`, without the groups that have none.

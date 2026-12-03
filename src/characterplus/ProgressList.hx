@@ -170,6 +170,44 @@ class ProgressList {
         return list;
     }
 
+    /// Recipes of the crafting jobs under their job's name, jobs in `craftJobs` order, by level and name. All
+    /// lines of the `craft` sheet count, as the game's job lists take them (`DataCache.initCrafts`). A recipe is
+    /// named after the item it makes and has that item's id, as `HeroSpecialization.jobs[].learnedCrafts` keeps
+    /// it. One taught by a recipe item (`unlockSource`) has that item as its icon; the tooltip says how it is learnt.
+    public static function recipes():Array<ProgressEntry> {
+        var items = G.field(G.staticField("Data", "item"), "byId");
+        var list:Array<ProgressEntry> = [];
+
+        for (job in craftJobs()) {
+            var recipes = [
+                for (c in sheet("craft"))
+                    if (G.text(G.field(c, "job")) == job.id) {
+                        var id = G.text(G.field(c, "item"));
+                        var level = G.integer(G.field(c, "level"));
+                        var unlock = G.field(c, "unlockSource");
+                        var source:Null<String> = unlock == null ? null : G.text(unlock);
+                        {
+                            level: level,
+                            entry: {
+                                id: id,
+                                name: name(G.call("haxe.ds.StringMap", "get", items, [id]), id),
+                                group: job.name,
+                                icon: source,
+                                tip: SnapshotText.recipeTip(source != null, level),
+                            },
+                        };
+                    }
+            ];
+            recipes.sort((a, b) -> a.level != b.level ? a.level - b.level : a.entry.name.toLowerCase() < b.entry.name.toLowerCase() ? -1 : 1);
+
+            for (r in recipes) {
+                list.push(r.entry);
+            }
+        }
+
+        return list;
+    }
+
     /// Crafting jobs (the jobs with recipes) in the game data's order, named by `texts.v`, e.g. "Jeweler".
     public static function craftJobs():Array<CraftJob> {
         // Every job with recipes, with the levels of its level-up recipes (those with a cost).
@@ -214,11 +252,11 @@ class ProgressList {
         return {id: G.text(G.field(line, "id")), name: name(line), group: group};
     }
 
-    // A data line's name (`texts.name`), its id when it has none.
-    static function name(line:Dynamic):String {
+    // A data line's name (`texts.name`), its id (or `fallback` without a line) when it has none.
+    static function name(line:Dynamic, ?fallback:String):String {
         var n = G.field(G.field(line, "texts"), "name");
 
-        return Std.isOfType(n, String) && n != "" ? n : G.text(G.field(line, "id"));
+        return Std.isOfType(n, String) && n != "" ? n : line == null ? fallback : G.text(G.field(line, "id"));
     }
 
     static function sheet(name:String):Array<Dynamic> {

@@ -501,6 +501,7 @@ class CharacterPlus {
                     case Pets: ProgressList.pets();
                     case Mounts: ProgressList.mounts();
                     case Gliders: ProgressList.gliders();
+                    case Recipes: ProgressList.recipes();
                 }
                 groups = SnapshotText.groups(entries, done);
             }
