@@ -39,8 +39,7 @@ class StatsPanel {
     static inline var NOTHING_MISSING = "Nothing missing.";
     static inline var NOT_LEARNT = "Not learnt";
     // A copied list row: a band in the bar color and "Copied" instead of its dot, shown for `COPIED_SECONDS`,
-    // then faded out. The tooltip names what was copied.
-    static inline var COPIED_TIP = "Copied: ";
+    // then faded out.
     static inline var COPIED_MARK = "Copied";
     static inline var COPIED_ALPHA = 0.3;
     static inline var COPIED_SECONDS = 0.5;
@@ -273,8 +272,7 @@ class StatsPanel {
         }
     }
 
-    // Copies the entry's name as the game shows it (`formatTextToFmt` resolves `[ref]`s), marks the row and
-    // shows a tooltip, as the friend list does for a copied invite code (`SocialUI.copyInviteCode`).
+    // Copies the entry's name as the game shows it (`formatTextToFmt` resolves `[ref]`s) and marks the row.
     function copyName(state:CopiedRow, name:String):Void {
         var row = state.row;
 
@@ -313,10 +311,6 @@ class StatsPanel {
                     return false;
                 }
             ]);
-
-            var tip = G.create("ui.SimpleTip", [escape(COPIED_TIP + text), null, null]);
-            var anchor = G.call("ui.UIElement", "getTipAnchor", row);
-            G.call("ui.BaseUI", "setTip", G.staticField("ui.BaseUI", "current"), [tip, anchor, G.field(row, "tipPosition"), null]);
         } catch (e:Dynamic) {
             Log.once("copy name", "stats panel copy name: " + Std.string(e));
         }
