@@ -50,8 +50,10 @@ class StatsPanel {
     static inline var CHIP_PADDING_X = 8;
     static inline var CHIP_PADDING_Y = 2;
     static inline var CHIP_ACTIVE_ALPHA = 0.45;
-    // The full list scrolls inside this height, as the character list does in its 400 px.
+    // The full list scrolls inside this height, as the character list does in its 400 px, until the list is
+    // fitted to the height of the card it replaces; never lower than the minimum.
     static inline var LIST_HEIGHT = 420;
+    static inline var MIN_LIST_HEIGHT = 200;
     // Room for the list's scrollbar; the title row and the list's rows are this much narrower.
     static inline var SCROLLBAR_WIDTH = 16;
     static inline var LIST_ROW_WIDTH = CONTENT_WIDTH - SCROLLBAR_WIDTH;
@@ -76,6 +78,13 @@ class StatsPanel {
     var copied:Null<CopiedRow> = null;
     // Numbers the copies, so the fade of an earlier copy stops when the row is copied again.
     var copies = 0;
+    // Whether the content is a card, and whether it is a character's stats; the height of the last card and of
+    // the last character card laid out, and the height lists get.
+    var showingCard = false;
+    var showingCharacter = false;
+    var lastCardHeight:Null<Float> = null;
+    var characterHeight:Null<Float> = null;
+    var cardHeight:Null<Float> = null;
 
     function new(panel:Dynamic, content:Dynamic, escape:String->String) {
         this.panel = panel;
@@ -110,7 +119,10 @@ class StatsPanel {
     /// Shows the Account/Character tabs and the chosen part; `character` is null without stats. The inactive
     /// tab calls `onToggle`, a progress bar calls `onOpen`.
     public function showCard(account:StatsCard, character:Null<StatsCard>, showAccount:Bool, onOpen:StatsBar->Void, onToggle:Void->Void):Void {
+        rememberCard();
         clear();
+        showingCard = true;
+        showingCharacter = !showAccount && character != null;
 
         var tabs = flow(content, "Horizontal", CHIP_GAP);
         chip(tabs, "Account", showAccount, onToggle);
@@ -201,7 +213,17 @@ class StatsPanel {
     /// then the entries under their headings in a scrolling list. `groups` is null when the snapshot was saved
     /// before the mod kept what is done.
     public function showList(bar:StatsBar, groups:Null<Array<ProgressGroup>>, missingOnly:Bool, onBack:Void->Void, onToggle:Void->Void):Void {
+        // Every list is as high as a character card, so lists from the shorter Account tab have the same room;
+        // the card it replaces when that is higher, or before any character card was shown. Switching
+        // All/Missing keeps the height.
+        if (showingCard) {
+            rememberCard();
+            cardHeight = lastCardHeight == null ? characterHeight : characterHeight == null ? lastCardHeight : Math.max(lastCardHeight, characterHeight);
+        }
+
         clear();
+        showingCard = false;
+        showingCharacter = false;
 
         // The game's back button (`WindowHeaderBanner.setBackButton`: a `button-icon` with the `Back` icon) and
         // the bar's title.
@@ -257,6 +279,7 @@ class StatsPanel {
             G.call("domkit.Properties", "initStyle", dom, [side, 0]);
         }
 
+        fitList(back, dom, [title, status]);
         var list = flow(scroll, "Vertical", GROUP_GAP);
         G.call("h2d.Flow", "set_minWidth", list, [LIST_ROW_WIDTH]);
 
@@ -392,6 +415,74 @@ class StatsPanel {
     }
 
     /// Hides the card, e.g. while no character is selected.
+    // Sets the list's height so the list view is as high as the card it replaced: the card's height less the
+    // content's top padding, the rows `above` the list and the gaps between the three. Only those rows are
+    // measured, never the scrolling list. Done at once, and again in the next frame, when the game's CSS has sized
+    // the title and the chips; `ticker` (a `ui.UIElement`, which `waitUntil` needs) runs that.
+    function fitList(ticker:Dynamic, dom:Dynamic, above:Array<Dynamic>):Void {
+        if (cardHeight == null) {
+            return;
+        }
+
+        var target:Float = cardHeight;
+        var fit = () -> {
+            var rows = 0.0;
+
+            for (row in above) {
+                var h = outerHeight(row);
+
+                if (h == null) {
+                    return;
+                }
+
+                rows += h;
+            }
+
+            var height = Math.max(MIN_LIST_HEIGHT, Math.round(target - TOP_PADDING - rows - above.length * SECTION_GAP));
+            G.call("domkit.Properties", "initStyle", dom, ["height", height]);
+        };
+        fit();
+        // `waitUntil` runs the function every frame until it returns true. Without it the list keeps the first
+        // height.
+        try {
+            G.call("ui.UIElement", "waitUntil", ticker, [
+                (_:Float) -> {
+                    fit();
+
+                    return true;
+                }
+            ]);
+        } catch (e:Dynamic) {
+            Log.once("list fit", "stats panel list fit: " + Std.string(e));
+        }
+    }
+
+    // Keeps the height of the card on screen, which the game has laid out.
+    function rememberCard():Void {
+        if (!showingCard) {
+            return;
+        }
+
+        lastCardHeight = outerHeight(content);
+
+        if (showingCharacter && lastCardHeight != null) {
+            characterHeight = lastCardHeight;
+        }
+    }
+
+    // A flow's laid-out height (`h2d.Flow.outerHeight`, which reflows first), null when it can't be read.
+    static function outerHeight(flow:Dynamic):Null<Float> {
+        try {
+            var h = G.integer(G.call("h2d.Flow", "get_outerHeight", flow), -1);
+
+            return h < 0 ? null : h;
+        } catch (e:Dynamic) {
+            Log.once("list height", "stats panel list height: " + Std.string(e));
+
+            return null;
+        }
+    }
+
     public function hide():Void {
         G.call("h2d.Object", "set_visible", panel, [false]);
     }
