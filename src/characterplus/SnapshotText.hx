@@ -19,8 +19,8 @@ typedef ProgressEntry = {
     ?icon:String,
     /// An item whose game tooltip the entry shows (e.g. the item a recipe makes), with `tip` below it.
     ?item:String,
-    /// Tooltip text, below the item's tooltip when there is one.
-    ?tip:String,
+    /// Tooltip lines, below the item's tooltip when there is one.
+    ?tip:Array<String>,
 }
 
 /// A crafting job with the highest level its recipes lead to, null when unknown.
@@ -38,7 +38,7 @@ typedef ProgressGroup = {
         done:Bool,
         ?icon:String,
         ?item:String,
-        ?tip:String
+        ?tip:Array<String>
     }>,
 }
 
@@ -273,9 +273,9 @@ class SnapshotText {
         return result;
     }
 
-    /// Tooltip of a missing recipe: learnt from a recipe item or automatically; `level` is the recipe's.
-    public static function recipeTip(fromItem:Bool, level:Int):String {
-        return (fromItem ? "Learnt from a recipe item." : "Learnt automatically.") + " Recipe level " + level + ".";
+    /// Tooltip lines of a recipe: learnt from a recipe item or automatically; `level` is the recipe's.
+    public static function recipeTip(fromItem:Bool, level:Int):Array<String> {
+        return ["Source: " + (fromItem ? "Recipe item" : "Automatic"), "Recipe: Lv. " + level];
     }
 
     /// Only the missing entries of `groups`, without the groups that have none.

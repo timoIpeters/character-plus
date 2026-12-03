@@ -247,18 +247,18 @@ class CharacterPlusTest {
         check(recipeBars.length == 2 && recipeBars[1].kind == Recipes && recipeBars[1].label == "Recipes" && recipeBars[1].value == 120
             && recipeBars[1].total == 291,
             "recipes bar after achievements");
-        check(SnapshotText.recipeTip(true, 4) == "Learnt from a recipe item. Recipe level 4."
-            && SnapshotText.recipeTip(false, 6) == "Learnt automatically. Recipe level 6.",
+        check(SnapshotText.recipeTip(true, 4).join("|") == "Source: Recipe item|Recipe: Lv. 4"
+            && SnapshotText.recipeTip(false, 6).join("|") == "Source: Automatic|Recipe: Lv. 6",
             "recipe tooltips");
         var noted = SnapshotText.missing(SnapshotText.groups([
-            {id: "a", name: "Plate", group: "Blacksmith", icon: "Recipe_Plate", item: "a", tip: "Learnt from a recipe item."},
+            {id: "a", name: "Plate", group: "Blacksmith", icon: "Recipe_Plate", item: "a", tip: ["Source: Recipe item"]},
             {id: "b", name: "Sword", group: "Blacksmith"},
         ], ["b"]));
         check(noted.length == 1
             && noted[0].entries.length == 1
             && noted[0].entries[0].icon == "Recipe_Plate"
             && noted[0].entries[0].item == "a"
-            && noted[0].entries[0].tip == "Learnt from a recipe item.",
+            && noted[0].entries[0].tip.join("|") == "Source: Recipe item",
             "missing entries keep their icon, item and tooltip");
         check(card.bars[0].kind == CharacterAchievements && card.characters == null, "character bar kind, no character count");
         accountCard();

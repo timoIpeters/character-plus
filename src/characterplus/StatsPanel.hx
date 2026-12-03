@@ -269,9 +269,9 @@ class StatsPanel {
                 var dot = e.done ? "●" : e.icon == null ? "○" : '<img src="/item/' + escape(e.icon) + '"/> ○';
 
                 if (e.item != null) {
-                    itemTip(row, e.item, e.tip == null ? [] : [e.tip]);
+                    itemTip(row, e.item, e.tip == null ? [] : e.tip);
                 } else if (!e.done && e.tip != null) {
-                    tip(row, e.name, [e.tip]);
+                    tip(row, e.name, e.tip);
                 }
 
                 var color = e.done ? BAR_COLOR : MISSING_COLOR;
