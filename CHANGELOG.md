@@ -5,6 +5,12 @@ All notable changes to Character Plus are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-03
+
+### Changed
+
+- Supports Farever up to 0.3.1.32082. Newer game versions disable the mod until a tested release follows.
+
 ## [2.0.0] - 2026-11-28
 
 ### Added
@@ -23,5 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Aliases, colored tags with badge themes, sorting and filtering, manual order, and number keys to select or log in with a character.
 
+[2.0.1]: https://github.com/timoIpeters/character-plus/releases/tag/v2.0.1
 [2.0.0]: https://github.com/timoIpeters/character-plus/releases/tag/v2.0.0
 [1.0.0]: https://github.com/timoIpeters/character-plus/releases/tag/v1.0.0
