@@ -5,6 +5,20 @@ All notable changes to Character Plus are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Account** tab: mounts and gliders of the collection, each with its full list.
+
+### Changed
+
+- No game version limit: the mod stays enabled after game updates.
+
+### Fixed
+
+- Pets count the ones from the shop collection too, like the game's collection window.
+
 ## [2.0.1] - 2026-12-03
 
 ### Changed

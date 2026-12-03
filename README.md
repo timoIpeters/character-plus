@@ -12,7 +12,7 @@ A better character selection for Farever: aliases, colored tags, sorting and fil
 - **Number keys.** Keys 1-8 select the character at that place; optionally they log in right away. Each character shows its number.
 - **Back to character selection.** Press Home in the game to return to the character selection, like Esc → Main menu. It asks for confirmation first, unless you turn that off.
 - **Stats card.** A card on the right of the character selection with two tabs, saved each time you log out, switch characters, change servers or quit.
-  - **Account:** play time, currencies, rifts and jobs over all characters, the best rift, achievements and pets.
+  - **Account:** play time, currencies, rifts and jobs over all characters, the best rift, achievements, pets, mounts and gliders.
   - **Character:** play time, time on the current level, last played, currencies with earned and spent, progress bars for zones, masteries and achievements, rifts, and crafting job levels.
   - A character shows stats, and counts for the account, once you have logged out with it with the mod installed.
 
