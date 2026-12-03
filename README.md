@@ -21,7 +21,7 @@ All data stays on your PC. Nothing is sent to the game's server, and the real ch
 ## How to use
 
 - **Right-click a character:** Alias…, Tag…, Tag color, Move up, Move down, Move to.
-- **Select a character:** its saved stats appear in the panel on the right. Click a progress bar to see its list, switch to Missing to see only what's left, click an entry to copy its name (handy for looking it up).
+- **Select a character:** its saved stats appear in the panel on the right. Click a progress bar to see its list, switch to Missing to see only what's left, click an entry to copy its name (handy for looking it up). Hover a recipe, skill, mastery or infusion to see the game's own tooltip, and a reputation to see its next reward.
 - **In the game:** press Home to return to the character selection. Rebind it in the settings.
 - **Sort button** (top right of the character list): Sort by, Filter by tag, Reset sort and filter, Reset manual order.
 
