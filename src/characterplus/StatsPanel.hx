@@ -8,8 +8,8 @@ private typedef CopiedRow = {row:Dynamic, mark:Dynamic, dot:String, color:Int};
 
 /// The saved stats of the selected character, as a card on the right of the character selection: the play
 /// time, then sections for currencies (icons), progress bars, account-wide progress and a few counters. It mirrors the game's character list:
-/// class `mainPanel` gives it the window background, padding, top margin and header; inline styles move it
-/// to the right edge. Its rows are plain flows without CSS classes, so the game's CSS leaves them alone.
+/// class `mainPanel` gives it the window background, padding and header; inline styles move it to the right
+/// edge, centered in the screen's height. Its rows are plain flows without CSS classes, so the game's CSS leaves them alone.
 class StatsPanel {
     // The character list's distance from the screen edge (`character-select-screen .mainPanel`).
     static inline var MARGIN_RIGHT = 50;
@@ -88,11 +88,14 @@ class StatsPanel {
     public static function attach(screen:Dynamic, escape:String->String):StatsPanel {
         var panel = G.component("flow", screen, [], "mainPanel", "characterPlusStats");
         // Inline styles win over the class's `align: top left`, `margin-left: 50` and `width: 420` whenever
-        // the game re-applies its CSS (hover, focus), so the screen's stack layout keeps the card on the right.
+        // the game re-applies its CSS (hover, focus), so the screen's stack layout keeps the card on the right,
+        // centered in the screen's height: without the class's top margin, the middle is the screen's middle.
         var dom = G.field(panel, "dom");
-        var align:Dynamic = {h: G.enumValue("h2d.FlowAlign", "Right"), v: G.enumValue("h2d.FlowAlign", "Top")};
+        var align:Dynamic = {h: G.enumValue("h2d.FlowAlign", "Right"), v: G.enumValue("h2d.FlowAlign", "Middle")};
         G.call("domkit.Properties", "initStyle", dom, ["align", align]);
         G.call("domkit.Properties", "initStyle", dom, ["margin-left", 0]);
+        G.call("domkit.Properties", "initStyle", dom, ["margin-top", 0]);
+        G.call("domkit.Properties", "initStyle", dom, ["margin-bottom", 0]);
         G.call("domkit.Properties", "initStyle", dom, ["margin-right", MARGIN_RIGHT]);
         G.call("domkit.Properties", "initStyle", dom, ["width", WIDTH]);
         G.component("window-header", panel, ["Stats"]);
