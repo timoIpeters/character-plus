@@ -118,14 +118,20 @@ class ProgressList {
     }
 
     // Items of a collection window tab (`CollectionUI.buildListSource`): items with an icon whose collection
-    // type is `type`, by name.
+    // type is `type`, by name, each showing its game item tooltip.
     static function collectionItems(type:String):Array<ProgressEntry> {
         var types = [for (t in sheet("itemType")) G.text(G.field(t, "id")) => t];
+        var list = [];
 
-        return byName([
-            for (i in sheet("item"))
-                if (G.field(i, "gfx") != null && collectionType(G.text(G.field(i, "type")), types) == type) entry(i, "")
-        ]);
+        for (i in sheet("item")) {
+            if (G.field(i, "gfx") != null && collectionType(G.text(G.field(i, "type")), types) == type) {
+                var e = entry(i, "");
+                e.item = e.id;
+                list.push(e);
+            }
+        }
+
+        return byName(list);
     }
 
     // The item type itself or the first one it inherits from whose parent is `Collection`, null for none
