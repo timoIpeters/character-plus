@@ -276,6 +276,7 @@ class CharacterPlusTest {
         check(card.bars[0].kind == CharacterAchievements && card.characters == null, "character bar kind, no character count");
         accountCard();
         jobs(now);
+        reputation(now);
         var entries:Array<ProgressEntry> = [
             {id: "a", name: "Shore", group: "Meridion"},
             {id: "b", name: "Hills", group: "Enripit"},
@@ -373,6 +374,27 @@ class CharacterPlusTest {
         var read = Snapshots.fromJson(snapshotJson("7", s)).get("7");
         check(read.jobs.get("Blacksmith") == 4 && read.jobs.get("Cook") == 1, "job levels saved and read");
         check(Snapshots.fromJson(snapshotJson("7", sample())).get("7").jobs == null, "no job levels stay null");
+    }
+
+    static function reputation(now:Float):Void {
+        var factions:Array<Faction> = [
+            {id: "Pilgrims", name: "Pilgrims of Merilam", maxLevel: 11},
+            {id: "Riftstalkers", name: "Riftstalkers Sisterhood", maxLevel: 11},
+            {id: "Herald", name: "Heralds Assembly", maxLevel: 8},
+        ];
+        var s = sample();
+        s.reputations = {};
+        s.reputations.set("Pilgrims", 7);
+        s.reputations.set("Herald", 12);
+        var card = SnapshotText.card(s, now, [], factions);
+        check([for (f in card.reputation)
+            f.name + "=" + f.level].join(",") == "Pilgrims of Merilam=Lv. 7/11,Riftstalkers Sisterhood=null,Heralds Assembly=Lv. 8/8",
+            "reputation per faction in data order, undiscovered null, level capped at the maximum");
+        check(SnapshotText.card(sample(), now, [], factions).reputation.length == 0, "snapshot without reputation has none");
+        check(SnapshotText.card(s, now, []).reputation.length == 0, "no factions, no reputation");
+        var read = Snapshots.fromJson(snapshotJson("7", s)).get("7");
+        check(read.reputations.get("Pilgrims") == 7 && !read.reputations.exists("Riftstalkers"), "reputation levels saved and read");
+        check(Snapshots.fromJson(snapshotJson("7", sample())).get("7").reputations == null, "no reputation stays null");
     }
 
     static function accountCard():Void {

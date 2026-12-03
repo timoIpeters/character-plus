@@ -26,6 +26,13 @@ typedef ProgressEntry = {
     ?skill:String,
 }
 
+/// A faction with reputation and its highest reputation level (`reputation.maxLevel`).
+typedef Faction = {
+    id:String,
+    name:String,
+    maxLevel:Int,
+}
+
 /// A crafting job with the highest level its recipes lead to, null when unknown.
 typedef CraftJob = {
     id:String,
@@ -70,7 +77,8 @@ typedef StatsBar = {
     help:String,
 }
 
-/// A crafting job of the stats card; `level` is "Lv. 4/7", null when not learnt.
+/// A crafting job or reputation faction of the stats card; `level` is "Lv. 4/7", null when not learnt or not
+/// discovered.
 typedef StatsJob = {
     name:String,
     level:Null<String>,
@@ -97,6 +105,8 @@ typedef StatsCard = {
     /// Learnt crafting jobs, e.g. "4/6", and all crafting jobs; character only.
     jobsLearnt:Null<String>,
     jobs:Array<StatsJob>,
+    /// Reputation of each faction; character only.
+    reputation:Array<StatsJob>,
     rows:Array<StatsRow>,
 }
 
@@ -126,9 +136,9 @@ class SnapshotText {
     static inline var HELP_GLIDERS = "Gliders in this account's collection.";
     static inline var HELP_RECIPES = "Crafting recipes this character has learnt, of all crafting jobs.";
 
-    /// The character tab for `s`, times relative to `now` (seconds since 1970); `craftJobs` lists the jobs.
-    /// Missing values are left out; a count without a total becomes a row.
-    public static function card(s:Snapshot, now:Float, ?craftJobs:Array<CraftJob>):StatsCard {
+    /// The character tab for `s`, times relative to `now` (seconds since 1970); `craftJobs` lists the jobs,
+    /// `factions` the factions with reputation. Missing values are left out; a count without a total becomes a row.
+    public static function card(s:Snapshot, now:Float, ?craftJobs:Array<CraftJob>, ?factions:Array<Faction>):StatsCard {
         var card:StatsCard = {
             characters: null,
             played: s.playTime == null ? null : duration(s.playTime),
@@ -140,6 +150,7 @@ class SnapshotText {
             bars: [],
             jobsLearnt: null,
             jobs: [],
+            reputation: [],
             rows: [],
         };
 
@@ -165,6 +176,19 @@ class SnapshotText {
             row(card, "Jobs learnt", s.counters.get(JOBS), s.jobsTotal);
         }
 
+        // Snapshots saved before reputation was kept have none. The game shows a level above the faction's
+        // maximum as the maximum (`ReputationDetail`).
+        if (s.reputations != null && factions != null) {
+            var levels = s.reputations;
+            card.reputation = [
+                for (f in factions)
+                    {
+                        name: f.name,
+                        level: levels.exists(f.id) ? jobLevel(Std.int(Math.min(levels.get(f.id), f.maxLevel)), f.maxLevel) : null,
+                    }
+            ];
+        }
+
         return card;
     }
 
@@ -181,6 +205,7 @@ class SnapshotText {
             bars: [],
             jobsLearnt: null,
             jobs: [],
+            reputation: [],
             rows: [],
         };
         var times = [for (s in saved) if (s.playTime != null) s.playTime];

@@ -247,6 +247,22 @@ class ProgressList {
         return list;
     }
 
+    /// Factions with reputation, as the game's reputation window lists them: those whose `reputation.maxLevel` is
+    /// above 0, in data order.
+    public static function factions():Array<Faction> {
+        var list:Array<Faction> = [];
+
+        for (f in sheet("faction")) {
+            var maxLevel = G.integer(G.field(G.field(f, "reputation"), "maxLevel"));
+
+            if (maxLevel > 0) {
+                list.push({id: G.text(G.field(f, "id")), name: name(f), maxLevel: maxLevel});
+            }
+        }
+
+        return list;
+    }
+
     /// The class's unit data by its id (`header.kind`), e.g. `Warrior`.
     public static function classUnit(kind:String):Dynamic {
         return G.call("haxe.ds.StringMap", "get", G.field(G.staticField("Data", "unit"), "byId"), [kind]);

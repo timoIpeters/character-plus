@@ -10,7 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Account** tab: mounts and gliders of the collection, each with its full list.
-- **Character** tab: recipes learnt of all crafting jobs. The full list is grouped by job; a missing recipe taught by a recipe item shows that item's icon, and its tooltip says how it is learnt.
+- **Character** tab: recipes learnt of all crafting jobs. The full list is grouped by job; a missing recipe taught by a recipe item shows that item's icon. Hovering a recipe shows the game's tooltip of the item it makes, with how the recipe is learnt and its level.
+- **Character** tab: the masteries list shows the game's skill tooltip on each skill and the mastery tooltip on each mastery.
+- **Character** tab: reputation level of each faction, "Undiscovered" until the character meets it. Characters show it after their next save.
 
 ### Changed
 

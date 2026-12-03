@@ -463,7 +463,7 @@ class CharacterPlus {
         var snapshot = snapshots.get(G.text(G.field(heroInfo, "heroID")));
         // Only the characters still on the list count for the account.
         var all = [for (id in allIds()) snapshots.get(id)];
-        var character = snapshot == null ? null : SnapshotText.card(snapshot, Sys.time(), craftJobs());
+        var character = snapshot == null ? null : SnapshotText.card(snapshot, Sys.time(), craftJobs(), factions());
         statsPanel.showCard(SnapshotText.account(all), character, statsShowAccount, bar -> {
             var source = switch (bar.kind) {
                 case Achievements | Pets | Mounts | Gliders: SnapshotText.newest(all, bar.kind);
@@ -482,6 +482,18 @@ class CharacterPlus {
             return ProgressList.craftJobs();
         } catch (e:Dynamic) {
             Log.once("craft jobs", "stats panel jobs: " + Std.string(e));
+
+            return [];
+        }
+    }
+
+    // The factions with reputation from the game data; none when they can't be read, then the card has no
+    // reputation section.
+    static function factions():Array<Faction> {
+        try {
+            return ProgressList.factions();
+        } catch (e:Dynamic) {
+            Log.once("factions", "stats panel reputation: " + Std.string(e));
 
             return [];
         }

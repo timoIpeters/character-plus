@@ -233,6 +233,24 @@ class SnapshotReader {
 
             s.jobs = levels;
         });
+        part(errors, "reputations", () -> {
+            if (p == null) {
+                throw "no progress";
+            }
+
+            // The level as the game's reputation window computes it from the faction's experience.
+            var levels:DynamicAccess<Int> = {};
+
+            for (f in ProgressList.factions()) {
+                var info = G.call("st.player.Progress", "getReputationInfo", p, [f.id]);
+
+                if (G.field(info, "discovered") == true) {
+                    levels.set(f.id, G.integer(G.field(info, "level")));
+                }
+            }
+
+            s.reputations = levels;
+        });
 
         return s;
     }

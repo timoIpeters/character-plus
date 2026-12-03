@@ -38,6 +38,7 @@ class StatsPanel {
     static inline var NO_LIST = "Log out once with this character to see the list.";
     static inline var NOTHING_MISSING = "Nothing missing.";
     static inline var NOT_LEARNT = "Not learnt";
+    static inline var UNDISCOVERED = "Undiscovered";
     // A copied list row: a band in the bar color and "Copied" instead of its dot, shown for `COPIED_SECONDS`,
     // then faded out.
     static inline var COPIED_MARK = "Copied";
@@ -159,6 +160,19 @@ class StatsPanel {
                     row(jobs, j.name, NOT_LEARNT, MISSING_COLOR, MISSING_FONT);
                 } else {
                     row(jobs, j.name, j.level);
+                }
+            }
+        }
+
+        // A faction not discovered yet looks like a missing list entry.
+        if (card.reputation.length > 0) {
+            var reputation = section("Reputation");
+
+            for (f in card.reputation) {
+                if (f.level == null) {
+                    row(reputation, f.name, UNDISCOVERED, MISSING_COLOR, MISSING_FONT);
+                } else {
+                    row(reputation, f.name, f.level);
                 }
             }
         }
