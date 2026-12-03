@@ -57,6 +57,8 @@ class StatsPanel {
     static inline var GROUP_GAP = 14;
     static inline var ENTRY_GAP = 4;
     static inline var ENTRY_INDENT = 14;
+    // Room on the right of a list row for its dot and a missing entry's icon; longer names wrap before it.
+    static inline var ENTRY_MARK_WIDTH = 44;
     // The light band behind a list heading.
     static inline var BAND_ALPHA = 0.18;
     static inline var BAND_PADDING_X = 6;
@@ -261,7 +263,8 @@ class StatsPanel {
                 G.call("h2d.Flow", "set_minWidth", row, [LIST_ROW_WIDTH]);
                 pad(row, BAND_PADDING_X, 0);
                 G.call("h2d.Flow", "set_paddingLeft", row, [ENTRY_INDENT]);
-                text(row, gameText(e.name), e.done ? TEXT_COLOR : MISSING_COLOR, e.done ? SMALL_FONT : MISSING_FONT);
+                var name = text(row, gameText(e.name), e.done ? TEXT_COLOR : MISSING_COLOR, e.done ? SMALL_FONT : MISSING_FONT);
+                G.call("h2d.Text", "set_maxWidth", name, [LIST_ROW_WIDTH - ENTRY_INDENT - 2 * BAND_PADDING_X - ENTRY_MARK_WIDTH]);
                 // A missing entry's icon (the recipe item that teaches it) sits left of its dot.
                 var dot = e.done ? "●" : e.icon == null ? "○" : '<img src="/item/' + escape(e.icon) + '"/> ○';
 
