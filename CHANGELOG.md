@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Account** tab: mounts and gliders of the collection, each with its full list.
+- **Character** tab: recipes learnt of all crafting jobs. The full list is grouped by job; a missing recipe taught by a recipe item shows that item's icon, and its tooltip says how it is learnt.
 
 ### Changed
 
